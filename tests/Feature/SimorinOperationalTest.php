@@ -555,6 +555,8 @@ class SimorinOperationalTest extends TestCase
             ->assertStatus(200)
             ->assertSee('PT CAHAYA BINAR BERLIAN')
             ->assertSee('Karawaci, Tangerang')
+            ->assertDontSee('AHU-0202685.AH.01.30. Tahun 2024')
+            ->assertDontSee('2104240036065')
             ->assertSee('BELUM LUNAS');
 
         $this->actingAs($admin)->post('/invoice/'.$invDP->id.'/bayar', [
@@ -568,7 +570,7 @@ class SimorinOperationalTest extends TestCase
             ->assertSee('LUNAS');
     }
 
-    public function test_def12_penjualan_cetak_renders_production_sheet(): void
+    public function test_rev12_lembar_produksi_route_and_buttons_are_removed(): void
     {
         $admin = $this->getAdmin();
         $pelanggan = Pelanggan::firstOrFail();
@@ -577,9 +579,17 @@ class SimorinOperationalTest extends TestCase
 
         $this->actingAs($admin)
             ->get('/penjualan/'.$penjualan->id.'/cetak')
+            ->assertStatus(404);
+
+        $this->actingAs($admin)
+            ->get('/penjualan/'.$penjualan->id)
             ->assertStatus(200)
-            ->assertSee('Lembar Rincian Pesanan')
-            ->assertSee('PT CAHAYA BINAR BERLIAN');
+            ->assertDontSee('Cetak Lembar Produksi');
+
+        $this->actingAs($admin)
+            ->get('/penjualan')
+            ->assertStatus(200)
+            ->assertDontSee('Lembar Produksi');
     }
 
     public function test_def13_admin_delete_penjualan_with_integrity_guards(): void
@@ -853,5 +863,132 @@ class SimorinOperationalTest extends TestCase
             ->assertStatus(200)
             ->assertSee('Nominal terbaca:')
             ->assertSee('Bayar Penuh');
+    }
+
+    public function test_owner_manages_accounts_with_search_and_desc_order(): void
+    {
+        $admin = $this->getAdmin();
+        $owner = $this->getOwner();
+
+        // Admin diblokir 403 dari seluruh aksi manajemen akun
+        $this->actingAs($admin)->get('/akun')->assertStatus(403);
+        $this->actingAs($admin)->get('/akun/create')->assertStatus(403);
+        $this->actingAs($admin)->get('/akun/'.$owner->id.'/edit')->assertStatus(403);
+        $this->actingAs($admin)->delete('/akun/'.$owner->id)->assertStatus(403);
+
+        // Owner dapat membuat, mencari (?q=), mengubah, dan menghapus akun Admin
+        $u1 = 'akun_a_'.uniqid();
+        $u2 = 'akun_b_'.uniqid();
+
+        $this->actingAs($owner)->post('/akun', [
+            'name' => 'Staff Pertama Audit',
+            'username' => $u1,
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+            'role' => 'admin',
+        ])->assertRedirect('/akun')->assertSessionHas('success');
+
+        $this->actingAs($owner)->post('/akun', [
+            'name' => 'Staff Kedua Audit',
+            'username' => $u2,
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+            'role' => 'admin',
+        ])->assertRedirect('/akun')->assertSessionHas('success');
+
+        $akun1 = User::where('username', $u1)->firstOrFail();
+        $akun2 = User::where('username', $u2)->firstOrFail();
+
+        // Urutan DESC: akun terbaru muncul lebih dulu
+        $html = $this->actingAs($owner)->get('/akun')->assertOk()->getContent();
+        $this->assertLessThan(strpos($html, $u1), strpos($html, $u2));
+
+        // Pencarian ?q= hanya menampilkan akun yang cocok
+        $this->actingAs($owner)
+            ->get('/akun?q='.urlencode($u2))
+            ->assertOk()
+            ->assertSee($u2)
+            ->assertDontSee($u1);
+
+        // Owner tidak boleh menurunkan perannya sendiri
+        $this->actingAs($owner)->put('/akun/'.$owner->id, [
+            'name' => $owner->name,
+            'username' => $owner->username,
+            'role' => 'admin',
+        ])->assertRedirect()->assertSessionHas('error');
+
+        $this->assertSame('owner', $owner->fresh()->role);
+
+        // Hapus akun uji
+        $this->actingAs($owner)->delete('/akun/'.$akun1->id)->assertRedirect('/akun');
+        $this->actingAs($owner)->delete('/akun/'.$akun2->id)->assertRedirect('/akun');
+        $this->assertDatabaseMissing('users', ['id' => $akun1->id]);
+        $this->assertDatabaseMissing('users', ['id' => $akun2->id]);
+    }
+
+    public function test_master_data_search_and_desc_order(): void
+    {
+        $admin = $this->getAdmin();
+        $owner = $this->getOwner();
+
+        // Pelanggan (Admin): pencarian ?q= dan urutan DESC
+        $p1 = Pelanggan::create([
+            'no_pelanggan' => 'PL-991',
+            'nama' => 'Klinik Audit Alpha',
+            'tlp' => '08111111111',
+            'alamat' => 'Tangerang',
+            'is_active' => true,
+        ]);
+        $p2 = Pelanggan::create([
+            'no_pelanggan' => 'PL-992',
+            'nama' => 'Klinik Audit Beta',
+            'tlp' => '08222222222',
+            'alamat' => 'Tangerang',
+            'is_active' => true,
+        ]);
+
+        $pelHtml = $this->actingAs($admin)->get('/master/pelanggan')->assertOk()->getContent();
+        $this->assertLessThan(strpos($pelHtml, $p1->no_pelanggan), strpos($pelHtml, $p2->no_pelanggan));
+        $this->actingAs($admin)->get('/master/pelanggan?q=Beta')->assertOk()->assertSee('Klinik Audit Beta')->assertDontSee('Klinik Audit Alpha');
+
+        // Supplier (Owner): pencarian ?q= dan urutan DESC
+        $s1 = Supplier::create([
+            'no_supplier' => 'SP-991',
+            'nama' => 'Supplier Audit Alpha',
+            'tlp' => '08111111111',
+            'alamat' => 'Bandung',
+            'is_active' => true,
+        ]);
+        $s2 = Supplier::create([
+            'no_supplier' => 'SP-992',
+            'nama' => 'Supplier Audit Beta',
+            'tlp' => '08222222222',
+            'alamat' => 'Tangerang',
+            'is_active' => true,
+        ]);
+
+        $supHtml = $this->actingAs($owner)->get('/master/supplier')->assertOk()->getContent();
+        $this->assertLessThan(strpos($supHtml, $s1->no_supplier), strpos($supHtml, $s2->no_supplier));
+        $this->actingAs($owner)->get('/master/supplier?q=Beta')->assertOk()->assertSee('Supplier Audit Beta')->assertDontSee('Supplier Audit Alpha');
+
+        // Bahan Baku (Owner): pencarian ?q= dan urutan DESC
+        $b1 = BahanBaku::create([
+            'no_bahan' => 'BB-991',
+            'nama_bahan' => 'Kain Audit Alpha',
+            'satuan' => 'meter',
+            'harga_beli' => 35000,
+            'is_active' => true,
+        ]);
+        $b2 = BahanBaku::create([
+            'no_bahan' => 'BB-992',
+            'nama_bahan' => 'Kain Audit Beta',
+            'satuan' => 'meter',
+            'harga_beli' => 45000,
+            'is_active' => true,
+        ]);
+
+        $bahanHtml = $this->actingAs($owner)->get('/master/bahan')->assertOk()->getContent();
+        $this->assertLessThan(strpos($bahanHtml, $b1->no_bahan), strpos($bahanHtml, $b2->no_bahan));
+        $this->actingAs($owner)->get('/master/bahan?q=Beta')->assertOk()->assertSee('Kain Audit Beta')->assertDontSee('Kain Audit Alpha');
     }
 }

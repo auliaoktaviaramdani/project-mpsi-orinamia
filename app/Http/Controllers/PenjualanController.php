@@ -72,16 +72,6 @@ class PenjualanController extends Controller
     }
 
     /**
-     * Cetak Lembar Rincian Pesanan
-     */
-    public function cetak(Penjualan $penjualan)
-    {
-        $penjualan->load(['pelanggan', 'user', 'details', 'invoices.pembayarans']);
-
-        return view('penjualan.cetak', compact('penjualan'));
-    }
-
-    /**
      * Form buat pesanan baru
      */
     public function create()

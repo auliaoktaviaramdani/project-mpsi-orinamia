@@ -102,10 +102,6 @@
 
   <!-- Action Toolbar -->
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-    <a href="{{ route('penjualan.cetak', $penjualan) }}" target="_blank" class="btn-outline" id="btn-cetak-produksi">
-      <i class="ph ph-printer" aria-hidden="true"></i>
-      Cetak Lembar Produksi
-    </a>
     @can('admin')
       @if($canDelete)
       <button type="button" class="btn-danger" id="btn-hapus-pesanan" @click="showDeleteModal = true">
