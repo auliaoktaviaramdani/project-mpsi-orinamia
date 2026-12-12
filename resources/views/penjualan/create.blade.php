@@ -186,12 +186,12 @@
               </div>
             </div>
             <div style="margin-bottom:12px;">
-              <label class="form-label" for="ln_jatuh_tempo">Jatuh Tempo Pelunasan</label>
+              <label class="form-label" for="ln_jatuh_tempo">Estimasi Jatuh Tempo Pelunasan</label>
               <input type="date" name="ln_jatuh_tempo" id="ln_jatuh_tempo" class="form-input font-num"
-                     value="{{ old('ln_jatuh_tempo', now()->addDays(28)->toDateString()) }}" required>
+                     value="{{ old('ln_jatuh_tempo', now()->addWeekdays(14)->toDateString()) }}" required>
             </div>
-            <div style="font-size:0.8rem;color:var(--muted);padding-top:8px;border-top:1px dashed var(--border);">
-              Dihitung otomatis dari total pesanan dikurangi nominal DP.
+            <div style="font-size:0.8rem;color:var(--muted);padding-top:8px;border-top:1px dashed var(--border);line-height:1.45;">
+              Otomatis diperbarui menjadi 14 hari kerja setelah barang ditandai Terkirim (dapat disesuaikan per klien).
             </div>
           </div>
         </div>

@@ -8,7 +8,7 @@
       $dp = $p->invoices->firstWhere('jenis', 'DP');
       $ln = $p->invoices->firstWhere('jenis', 'PELUNASAN');
       $hasPayments = (float) $p->paid > 0 || $p->invoices->contains(fn ($i) => $i->pembayarans->isNotEmpty());
-      $canDelete = $p->status !== 'TERKIRIM' && ! $hasPayments;
+      $canDelete = ! $p->isTerkirim() && ! $hasPayments;
 
       return [
           'id' => $p->id,
@@ -25,6 +25,9 @@
           'has_balance' => (float) $p->balance_due > 0,
           'status' => $p->status,
           'status_label' => $p->status_label,
+          'is_terkirim' => $p->isTerkirim(),
+          'status_kirim_label' => $p->status_kirim_label,
+          'tgl_kirim' => $p->tgl_kirim ? Fmt::tglPendek($p->tgl_kirim) : null,
           'can_delete' => $canDelete,
           'show_url' => route('penjualan.show', $p),
           'cetak_url' => route('penjualan.cetak', $p),
@@ -94,7 +97,8 @@
     background: var(--accent); color: var(--accent-fg); border-color: var(--accent);
   }
   .filter-count {
-    font-family: 'JetBrains Mono', monospace;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
     font-size: 0.7rem;
     padding: 1px 6px;
     border-radius: 5px;
@@ -112,9 +116,9 @@
   <!-- Page Header -->
   <div style="display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;">
     <div>
-      <h1 class="font-editorial" style="font-size:1.75rem;font-weight:600;">Meja Kerja Penjualan</h1>
+      <h1 class="font-editorial" style="font-size:1.75rem;font-weight:600;">Daftar Penjualan</h1>
       <p style="font-size:0.8375rem;color:var(--muted);margin-top:4px;">
-        Kelola pesanan Make-to-Order dan dua termin invoice. Klik baris pesanan untuk pratinjau cepat di panel kanan.
+        Kelola pesanan pelanggan, pembayaran DP dan pelunasan, serta status pengiriman.
       </p>
     </div>
     @can('admin')
@@ -199,9 +203,7 @@
             <tr>
               <th>No. Pesanan</th>
               <th>Pelanggan</th>
-              <th style="text-align:right;">Total</th>
-              <th style="text-align:right;">Terbayar</th>
-              <th style="text-align:right;">Sisa</th>
+              <th style="text-align:right;">Total &amp; Sisa</th>
               <th>Status</th>
               <th style="text-align:center;">Aksi</th>
             </tr>
@@ -213,7 +215,6 @@
                 'BELUM_BAYAR' => 'badge-belum',
                 'DP_LUNAS'   => 'badge-dp',
                 'LUNAS'      => 'badge-lunas',
-                'TERKIRIM'   => 'badge-kirim',
                 default      => 'badge-belum',
               };
             @endphp
@@ -223,29 +224,34 @@
                 tabindex="0"
                 @keydown.enter="selectOrder({{ $p->id }})">
               <td>
-                <a href="{{ route('penjualan.show', $p) }}" class="font-num" style="font-weight:700;color:var(--accent);text-decoration:none;font-size:0.8rem;display:block;"
+                <a href="{{ route('penjualan.show', $p) }}" class="font-num" style="font-weight:700;color:var(--accent);text-decoration:none;font-size:0.82rem;display:block;"
                    @click.stop>
                   {{ $p->no_jual }}
                 </a>
-                <span class="font-num" style="font-size:0.7rem;color:var(--muted);">{{ Fmt::tglPendek($p->tgl_jual) }}</span>
+                <span class="font-num" style="font-size:0.72rem;color:var(--muted);">{{ Fmt::tglPendek($p->tgl_jual) }}</span>
               </td>
               <td>
                 <div style="font-weight:600;font-size:0.8375rem;">{{ $p->pelanggan->nama }}</div>
-                <div class="font-num" style="font-size:0.7rem;color:var(--muted);">{{ $p->pelanggan->no_pelanggan }}</div>
+                <div class="font-num" style="font-size:0.72rem;color:var(--muted);">{{ $p->pelanggan->no_pelanggan }}</div>
               </td>
-              <td class="font-num" style="text-align:right;font-weight:600;font-size:0.8rem;">
-                {{ Fmt::rp($p->total) }}
-              </td>
-              <td class="font-num" style="text-align:right;font-size:0.8rem;color:var(--success);font-weight:600;">
-                {{ Fmt::rp($p->paid) }}
-              </td>
-              <td class="font-num" style="text-align:right;font-size:0.8rem;font-weight:{{ $p->balance_due > 0 ? '700' : '500' }};color:{{ $p->balance_due > 0 ? 'var(--danger)' : 'var(--muted)' }};">
-                {{ Fmt::rp($p->balance_due) }}
+              <td style="text-align:right;">
+                <div class="font-num" style="font-weight:700;font-size:0.82rem;color:var(--text);">{{ Fmt::rp($p->total) }}</div>
+                <div class="font-num" style="font-size:0.72rem;color:{{ $p->balance_due > 0 ? 'var(--danger)' : 'var(--success)' }};">
+                  {{ $p->balance_due > 0 ? 'Sisa ' . Fmt::rp($p->balance_due) : 'Terbayar penuh' }}
+                </div>
               </td>
               <td>
-                <span class="{{ $badgeClass }}" style="padding:3px 9px;border-radius:6px;font-size:0.7rem;font-weight:700;white-space:nowrap;">
-                  {{ $p->status_label }}
-                </span>
+                <div style="display:flex;flex-direction:column;align-items:flex-start;gap:4px;">
+                  <span class="{{ $badgeClass }}" style="padding:3px 9px;border-radius:6px;font-size:0.7rem;font-weight:700;white-space:nowrap;">
+                    {{ $p->status_label }}
+                  </span>
+                  @if($p->isTerkirim())
+                  <span class="badge-kirim" style="padding:2px 8px;border-radius:5px;font-size:0.65rem;font-weight:700;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;">
+                    <i class="ph ph-truck" aria-hidden="true"></i>
+                    Terkirim
+                  </span>
+                  @endif
+                </div>
               </td>
               <td style="text-align:center;" @click.stop>
                 <a href="{{ route('penjualan.show', $p) }}" class="btn-outline" style="font-size:0.75rem;min-height:36px;padding:4px 10px;">
@@ -281,8 +287,15 @@
               <div class="font-num" style="font-size:1.15rem;font-weight:700;color:var(--text);margin-top:2px;" x-text="selected.no_jual"></div>
               <div style="font-size:0.78rem;color:var(--muted);margin-top:2px;" x-text="selected.tgl_jual"></div>
             </div>
-            <span style="padding:4px 10px;border-radius:6px;font-size:0.72rem;font-weight:700;white-space:nowrap;"
-                  :class="statusClass(selected.status)" x-text="selected.status_label"></span>
+            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:5px;">
+              <span style="padding:4px 10px;border-radius:6px;font-size:0.72rem;font-weight:700;white-space:nowrap;"
+                    :class="statusClass(selected.status)" x-text="selected.status_label"></span>
+              <span x-show="selected.is_terkirim" class="badge-kirim"
+                    style="padding:3px 8px;border-radius:5px;font-size:0.66rem;font-weight:700;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;">
+                <i class="ph ph-truck" aria-hidden="true"></i>
+                <span x-text="selected.tgl_kirim ? 'Terkirim (' + selected.tgl_kirim + ')' : 'Terkirim'"></span>
+              </span>
+            </div>
           </div>
 
           <!-- Customer -->
@@ -375,7 +388,11 @@
           <div style="display:flex;flex-direction:column;gap:8px;padding-top:10px;border-top:1px dashed var(--border);">
             <a :href="selected.show_url" class="btn-primary" style="width:100%;">
               <i class="ph ph-arrow-square-out" aria-hidden="true"></i>
-              Buka Detail &amp; Catat Pembayaran
+              @can('admin')
+                Buka Detail &amp; Catat Pembayaran
+              @else
+                Lihat Rincian Pesanan
+              @endcan
             </a>
             <div style="display:flex;gap:8px;">
               <a :href="selected.cetak_url" target="_blank" class="btn-outline" style="flex:1;font-size:0.78rem;">

@@ -240,7 +240,9 @@ CREATE TABLE `penjualan` (
   `total` decimal(12,2) NOT NULL DEFAULT 0.00,
   `paid` decimal(12,2) NOT NULL DEFAULT 0.00,
   `balance_due` decimal(12,2) NOT NULL DEFAULT 0.00,
-  `status` enum('BELUM_BAYAR','DP_LUNAS','LUNAS','TERKIRIM') NOT NULL DEFAULT 'BELUM_BAYAR',
+  `status` enum('BELUM_BAYAR','DP_LUNAS','LUNAS') NOT NULL DEFAULT 'BELUM_BAYAR',
+  `status_kirim` enum('BELUM_KIRIM','TERKIRIM') NOT NULL DEFAULT 'BELUM_KIRIM',
+  `tgl_kirim` date DEFAULT NULL,
   `created_at` timestamp NULL DEFAULT current_timestamp(),
   `updated_at` timestamp NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -249,11 +251,11 @@ CREATE TABLE `penjualan` (
 -- Dumping data for table `penjualan`
 --
 
-INSERT INTO `penjualan` (`id`, `no_jual`, `pelanggan_id`, `user_id`, `tgl_jual`, `total`, `paid`, `balance_due`, `status`, `created_at`, `updated_at`) VALUES
-(1, 'PJ-202609-001', 1, 1, '2026-09-10', 12000000.00, 12000000.00, 0.00, 'TERKIRIM', '2026-09-10 02:15:00', '2026-10-15 02:55:15'),
-(2, 'PJ-202609-002', 2, 1, '2026-09-22', 7500000.00, 7500000.00, 0.00, 'LUNAS', '2026-09-22 03:30:00', '2026-10-15 02:55:15'),
-(3, 'PJ-202610-001', 3, 1, '2026-10-05', 10000000.00, 5000000.00, 5000000.00, 'DP_LUNAS', '2026-10-05 04:00:00', '2026-10-15 02:55:15'),
-(4, 'PJ-202610-002', 4, 1, '2026-10-13', 6000000.00, 0.00, 6000000.00, 'BELUM_BAYAR', '2026-10-13 07:20:00', '2026-10-15 02:55:15');
+INSERT INTO `penjualan` (`id`, `no_jual`, `pelanggan_id`, `user_id`, `tgl_jual`, `total`, `paid`, `balance_due`, `status`, `status_kirim`, `tgl_kirim`, `created_at`, `updated_at`) VALUES
+(1, 'PJ-202609-001', 1, 1, '2026-09-10', 12000000.00, 12000000.00, 0.00, 'LUNAS', 'TERKIRIM', '2026-09-24', '2026-09-10 02:15:00', '2026-10-15 02:55:15'),
+(2, 'PJ-202609-002', 2, 1, '2026-09-22', 7500000.00, 7500000.00, 0.00, 'LUNAS', 'BELUM_KIRIM', NULL, '2026-09-22 03:30:00', '2026-10-15 02:55:15'),
+(3, 'PJ-202610-001', 3, 1, '2026-10-05', 10000000.00, 5000000.00, 5000000.00, 'DP_LUNAS', 'BELUM_KIRIM', NULL, '2026-10-05 04:00:00', '2026-10-15 02:55:15'),
+(4, 'PJ-202610-002', 4, 1, '2026-10-13', 6000000.00, 0.00, 6000000.00, 'BELUM_BAYAR', 'BELUM_KIRIM', NULL, '2026-10-13 07:20:00', '2026-10-15 02:55:15');
 
 -- --------------------------------------------------------
 

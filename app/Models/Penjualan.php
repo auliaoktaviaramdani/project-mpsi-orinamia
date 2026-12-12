@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasAutoNumber;
+use Carbon\Carbon;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 
 class Penjualan extends Model
@@ -14,12 +16,14 @@ class Penjualan extends Model
     protected $fillable = [
         'no_jual', 'pelanggan_id', 'user_id',
         'tgl_jual', 'total', 'paid', 'balance_due', 'status',
+        'status_kirim', 'tgl_kirim',
     ];
 
     protected function casts(): array
     {
         return [
             'tgl_jual' => 'date',
+            'tgl_kirim' => 'date',
             'total' => 'decimal:2',
             'paid' => 'decimal:2',
             'balance_due' => 'decimal:2',
@@ -65,8 +69,9 @@ class Penjualan extends Model
     // -------------------------------------------------------------------------
 
     /**
-     * Hitung ulang paid, balance_due, dan status dari data pembayaran aktual.
-     * BELUM_BAYAR -> DP_LUNAS -> LUNAS (TERKIRIM hanya diset manual).
+     * Hitung ulang paid, balance_due, dan status pembayaran dari data pembayaran aktual.
+     * Status pembayaran (BELUM_BAYAR -> DP_LUNAS -> LUNAS) terpisah dari status_kirim (BELUM_KIRIM / TERKIRIM),
+     * sehingga pesanan yang sudah terkirim tetap dapat dilunasi dan tetap terpantau pada piutang sampai lunas.
      */
     public function recalculateTotalsAndStatus(): void
     {
@@ -91,21 +96,48 @@ class Penjualan extends Model
         $this->paid = round($totalPaid, 2);
         $this->balance_due = round(max(0, (float) $this->total - $totalPaid), 2);
 
-        // Tentukan status penjualan (jangan turunkan dari TERKIRIM)
-        if ($this->status !== 'TERKIRIM') {
-            $dpInvoice = $this->invoices->firstWhere('jenis', 'DP');
-            $lnInvoice = $this->invoices->firstWhere('jenis', 'PELUNASAN');
+        $dpInvoice = $this->invoices->firstWhere('jenis', 'DP');
+        $lnInvoice = $this->invoices->firstWhere('jenis', 'PELUNASAN');
 
-            if ($lnInvoice && $lnInvoice->status === 'LUNAS' && (! $dpInvoice || $dpInvoice->status === 'LUNAS')) {
-                $this->status = 'LUNAS';
-            } elseif ($dpInvoice && $dpInvoice->status === 'LUNAS') {
-                $this->status = 'DP_LUNAS';
-            } else {
-                $this->status = 'BELUM_BAYAR';
-            }
+        if ($lnInvoice && $lnInvoice->status === 'LUNAS' && (! $dpInvoice || $dpInvoice->status === 'LUNAS')) {
+            $this->status = 'LUNAS';
+        } elseif ($dpInvoice && $dpInvoice->status === 'LUNAS') {
+            $this->status = 'DP_LUNAS';
+        } else {
+            $this->status = 'BELUM_BAYAR';
         }
 
         $this->save();
+    }
+
+    /**
+     * Hitung jatuh tempo pelunasan default (14 hari kerja Senin-Jumat setelah tanggal kirim).
+     */
+    public static function defaultPelunasanDueDate(string|CarbonInterface $tglKirim, int $workdays = 14): string
+    {
+        return Carbon::parse($tglKirim)->addWeekdays($workdays)->toDateString();
+    }
+
+    public function isTerkirim(): bool
+    {
+        return $this->status_kirim === 'TERKIRIM';
+    }
+
+    public function isDpLunas(): bool
+    {
+        $this->loadMissing('invoices.pembayarans');
+        $dpInvoice = $this->invoices->firstWhere('jenis', 'DP');
+
+        if (! $dpInvoice) {
+            return true;
+        }
+
+        return $dpInvoice->status === 'LUNAS' && round($dpInvoice->sisaTagihan(), 2) <= 0;
+    }
+
+    public function canBeShipped(): bool
+    {
+        return ! $this->isTerkirim() && $this->isDpLunas();
     }
 
     // -------------------------------------------------------------------------
@@ -114,6 +146,10 @@ class Penjualan extends Model
 
     public function scopeByStatus($query, string $status)
     {
+        if ($status === 'TERKIRIM') {
+            return $query->where('status_kirim', 'TERKIRIM');
+        }
+
         if ($status && $status !== 'ALL') {
             return $query->where('status', $status);
         }
@@ -126,9 +162,13 @@ class Penjualan extends Model
         return match ($this->status) {
             'DP_LUNAS' => 'DP Lunas',
             'LUNAS' => 'Lunas',
-            'TERKIRIM' => 'Terkirim',
             default => 'Belum Bayar',
         };
+    }
+
+    public function getStatusKirimLabelAttribute(): string
+    {
+        return $this->isTerkirim() ? 'Terkirim' : 'Belum Dikirim';
     }
 
     public function getTotalHargaAttribute(): float
