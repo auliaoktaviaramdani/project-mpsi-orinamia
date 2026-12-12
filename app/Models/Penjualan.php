@@ -75,9 +75,10 @@ class Penjualan extends Model
         $totalPaid = 0;
         foreach ($this->invoices as $invoice) {
             $invoice->refresh();
-            $invPaid = $invoice->pembayarans->sum('jumlah');
+            $invoice->load('pembayarans');
+            $invPaid = round((float) $invoice->pembayarans->sum('jumlah'), 2);
 
-            if ($invPaid >= $invoice->jumlah) {
+            if ($invPaid >= round((float) $invoice->jumlah, 2)) {
                 $invoice->status = 'LUNAS';
             } else {
                 $invoice->status = 'BELUM_BAYAR';
@@ -87,15 +88,15 @@ class Penjualan extends Model
             $totalPaid += $invPaid;
         }
 
-        $this->paid = $totalPaid;
-        $this->balance_due = max(0, $this->total - $totalPaid);
+        $this->paid = round($totalPaid, 2);
+        $this->balance_due = round(max(0, (float) $this->total - $totalPaid), 2);
 
         // Tentukan status penjualan (jangan turunkan dari TERKIRIM)
         if ($this->status !== 'TERKIRIM') {
-            $dpInvoice = $this->invoiceDP;
-            $lnInvoice = $this->invoicePelunasan;
+            $dpInvoice = $this->invoices->firstWhere('jenis', 'DP');
+            $lnInvoice = $this->invoices->firstWhere('jenis', 'PELUNASAN');
 
-            if ($lnInvoice && $lnInvoice->status === 'LUNAS') {
+            if ($lnInvoice && $lnInvoice->status === 'LUNAS' && (! $dpInvoice || $dpInvoice->status === 'LUNAS')) {
                 $this->status = 'LUNAS';
             } elseif ($dpInvoice && $dpInvoice->status === 'LUNAS') {
                 $this->status = 'DP_LUNAS';
