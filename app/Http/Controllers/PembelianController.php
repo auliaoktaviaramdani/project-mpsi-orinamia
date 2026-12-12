@@ -11,6 +11,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 
 class PembelianController extends Controller
@@ -70,40 +71,57 @@ class PembelianController extends Controller
             'items.*.harga_satuan_saat_transaksi' => ['required', 'numeric', 'min:0'],
         ]);
 
-        // Revisi #9: simpan bukti faktur (opsional) di disk public
+        // Revisi #9: simpan bukti faktur (opsional) di disk public; bersihkan bila transaksi DB gagal
         $fotoPath = $request->hasFile('foto_faktur')
             ? $request->file('foto_faktur')->store('faktur-pembelian', 'public')
             : null;
 
-        DB::transaction(function () use ($validated, $fotoPath) {
-            $total = 0;
-            foreach ($validated['items'] as $item) {
-                $total += (float) $item['qty'] * (float) $item['harga_satuan_saat_transaksi'];
-            }
+        try {
+            $pembelian = DB::transaction(function () use ($validated, $fotoPath) {
+                $total = 0;
+                foreach ($validated['items'] as $item) {
+                    $total += (float) $item['qty'] * (float) $item['harga_satuan_saat_transaksi'];
+                }
 
-            $noBeli = Pembelian::nextNoPembelian();
+                $noBeli = Pembelian::nextNoPembelian();
 
-            $pembelian = Pembelian::create([
-                'no_beli' => $noBeli,
-                'supplier_id' => $validated['supplier_id'],
-                'user_id' => Auth::id(),
-                'no_faktur' => $validated['no_faktur'] ?? null,
-                'foto_faktur' => $fotoPath,
-                'tgl_beli' => $validated['tgl_beli'],
-                'total_beli' => $total,
-            ]);
-
-            foreach ($validated['items'] as $item) {
-                $subtotal = (float) $item['qty'] * (float) $item['harga_satuan_saat_transaksi'];
-                DetailBeli::create([
-                    'pembelian_id' => $pembelian->id,
-                    'bahan_id' => $item['bahan_id'],
-                    'qty' => $item['qty'],
-                    'harga_satuan_saat_transaksi' => $item['harga_satuan_saat_transaksi'],
-                    'subtotal' => $subtotal,
+                $pembelian = Pembelian::create([
+                    'no_beli' => $noBeli,
+                    'supplier_id' => $validated['supplier_id'],
+                    'user_id' => Auth::id(),
+                    'no_faktur' => $validated['no_faktur'] ?? null,
+                    'foto_faktur' => $fotoPath,
+                    'tgl_beli' => $validated['tgl_beli'],
+                    'total_beli' => $total,
                 ]);
+
+                foreach ($validated['items'] as $item) {
+                    $subtotal = (float) $item['qty'] * (float) $item['harga_satuan_saat_transaksi'];
+                    DetailBeli::create([
+                        'pembelian_id' => $pembelian->id,
+                        'bahan_id' => $item['bahan_id'],
+                        'qty' => $item['qty'],
+                        'harga_satuan_saat_transaksi' => $item['harga_satuan_saat_transaksi'],
+                        'subtotal' => $subtotal,
+                    ]);
+                }
+
+                return $pembelian;
+            });
+        } catch (\Throwable $e) {
+            if ($fotoPath) {
+                Storage::disk('public')->delete($fotoPath);
             }
-        });
+
+            throw $e;
+        }
+
+        Log::info('pembelian.created', [
+            'actor_id' => Auth::id(),
+            'pembelian_id' => $pembelian->id,
+            'no_beli' => $pembelian->no_beli,
+            'total_beli' => (float) $pembelian->total_beli,
+        ]);
 
         return redirect()->route('pembelian.index')
             ->with('success', 'Pembelian bahan berhasil dicatat.');
@@ -182,6 +200,11 @@ class PembelianController extends Controller
         if ($pembelian->foto_faktur) {
             Storage::disk('public')->delete($pembelian->foto_faktur);
         }
+
+        Log::info('pembelian.deleted', [
+            'actor_id' => Auth::id(),
+            'no_beli' => $noBeli,
+        ]);
 
         return redirect()->route('pembelian.index')
             ->with('success', 'Transaksi pembelian '.$noBeli.' berhasil dihapus.');

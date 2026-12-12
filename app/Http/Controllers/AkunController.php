@@ -7,6 +7,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
 class AkunController extends Controller
@@ -16,6 +17,7 @@ class AkunController extends Controller
         $search = trim((string) $request->get('q', ''));
 
         $akuns = User::query()
+            ->withExists(['penjualans', 'pembelians', 'pembayarans'])
             ->when($search !== '', function ($query) use ($search) {
                 $query->where(function ($q) use ($search) {
                     $q->where('name', 'like', "%{$search}%")
@@ -44,11 +46,17 @@ class AkunController extends Controller
             'role' => ['required', Rule::in(['admin', 'owner'])],
         ]);
 
-        User::create([
+        $created = User::create([
             'name' => $validated['name'],
             'username' => $validated['username'],
             'password' => Hash::make($validated['password']),
             'role' => $validated['role'],
+        ]);
+
+        Log::info('akun.created', [
+            'actor_id' => Auth::id(),
+            'target_user_id' => $created->id,
+            'target_role' => $created->role,
         ]);
 
         return redirect()->route('akun.index')
@@ -93,6 +101,12 @@ class AkunController extends Controller
 
         $akun->update($data);
 
+        Log::info('akun.updated', [
+            'actor_id' => Auth::id(),
+            'target_user_id' => $akun->id,
+            'target_role' => $akun->role,
+        ]);
+
         return redirect()->route('akun.index')
             ->with('success', 'Akun berhasil diperbarui.');
     }
@@ -111,11 +125,20 @@ class AkunController extends Controller
             return back()->with('error', 'Akun tidak dapat dihapus karena masih tercatat dalam riwayat transaksi penjualan, pembelian, atau pembayaran.');
         }
 
+        $deletedId = $akun->id;
+        $deletedRole = $akun->role;
+
         try {
             $akun->delete();
         } catch (QueryException) {
             return back()->with('error', 'Akun tidak dapat dihapus karena masih terikat dengan data transaksi di sistem.');
         }
+
+        Log::info('akun.deleted', [
+            'actor_id' => Auth::id(),
+            'target_user_id' => $deletedId,
+            'target_role' => $deletedRole,
+        ]);
 
         return redirect()->route('akun.index')
             ->with('success', 'Akun berhasil dihapus.');

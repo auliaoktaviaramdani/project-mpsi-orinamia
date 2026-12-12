@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\BahanBaku;
 use App\Models\Concerns\HasAutoNumber;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class BahanBakuController extends Controller
 {
@@ -21,6 +23,7 @@ class BahanBakuController extends Controller
         $q = trim((string) request('q'));
 
         $bahans = BahanBaku::query()
+            ->withExists('detailBelis')
             // Filter hanya jalan kalau kata kunci diisi
             ->when($q !== '', fn ($query) => $query->where(function ($w) use ($q) {
                 $w->where('nama_bahan', 'like', "%{$q}%")
@@ -48,10 +51,12 @@ class BahanBakuController extends Controller
             'harga_beli' => ['required', 'numeric', 'min:0'],
         ]);
 
-        $validated['no_bahan'] = BahanBaku::nextNoBahan();
-        $validated['is_active'] = true;
+        DB::transaction(function () use ($validated) {
+            $validated['no_bahan'] = BahanBaku::nextNoBahan();
+            $validated['is_active'] = true;
 
-        BahanBaku::create($validated);
+            BahanBaku::create($validated);
+        });
 
         return redirect()->route('master.bahan.index')
             ->with('success', 'Bahan baku berhasil ditambahkan.');
@@ -84,7 +89,11 @@ class BahanBakuController extends Controller
             return back()->with('error', 'Bahan baku tidak dapat dihapus karena sudah digunakan dalam transaksi.');
         }
 
-        $bahanBaku->delete();
+        try {
+            $bahanBaku->delete();
+        } catch (QueryException) {
+            return back()->with('error', 'Bahan baku tidak dapat dihapus karena masih terikat dengan data transaksi.');
+        }
 
         return redirect()->route('master.bahan.index')
             ->with('success', 'Bahan baku berhasil dihapus.');
@@ -101,10 +110,12 @@ class BahanBakuController extends Controller
             'harga_beli' => ['required', 'numeric', 'min:0'],
         ]);
 
-        $validated['no_bahan'] = BahanBaku::nextNoBahan();
-        $validated['is_active'] = true;
+        $bahan = DB::transaction(function () use ($validated) {
+            $validated['no_bahan'] = BahanBaku::nextNoBahan();
+            $validated['is_active'] = true;
 
-        $bahan = BahanBaku::create($validated);
+            return BahanBaku::create($validated);
+        });
 
         return response()->json([
             'success' => true,

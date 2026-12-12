@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Concerns\HasAutoNumber;
 use App\Models\Pelanggan;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class PelangganController extends Controller
 {
@@ -21,6 +23,7 @@ class PelangganController extends Controller
         $q = trim((string) request('q'));
 
         $pelanggans = Pelanggan::query()
+            ->withExists('penjualans')
             ->when($q !== '', fn ($query) => $query->where(function ($w) use ($q) {
                 $w->where('nama', 'like', "%{$q}%")
                     ->orWhere('no_pelanggan', 'like', "%{$q}%");
@@ -47,10 +50,12 @@ class PelangganController extends Controller
             'alamat' => ['nullable', 'string'],
         ]);
 
-        $validated['no_pelanggan'] = Pelanggan::nextNoPelanggan();
-        $validated['is_active'] = true;
+        DB::transaction(function () use ($validated) {
+            $validated['no_pelanggan'] = Pelanggan::nextNoPelanggan();
+            $validated['is_active'] = true;
 
-        Pelanggan::create($validated);
+            Pelanggan::create($validated);
+        });
 
         return redirect()->route('master.pelanggan.index')
             ->with('success', 'Pelanggan berhasil ditambahkan.');
@@ -83,7 +88,11 @@ class PelangganController extends Controller
             return back()->with('error', 'Pelanggan tidak dapat dihapus karena sudah digunakan dalam transaksi.');
         }
 
-        $pelanggan->delete();
+        try {
+            $pelanggan->delete();
+        } catch (QueryException) {
+            return back()->with('error', 'Pelanggan tidak dapat dihapus karena masih terikat dengan data transaksi.');
+        }
 
         return redirect()->route('master.pelanggan.index')
             ->with('success', 'Pelanggan berhasil dihapus.');
@@ -100,10 +109,12 @@ class PelangganController extends Controller
             'alamat' => ['nullable', 'string'],
         ]);
 
-        $validated['no_pelanggan'] = Pelanggan::nextNoPelanggan();
-        $validated['is_active'] = true;
+        $pelanggan = DB::transaction(function () use ($validated) {
+            $validated['no_pelanggan'] = Pelanggan::nextNoPelanggan();
+            $validated['is_active'] = true;
 
-        $pelanggan = Pelanggan::create($validated);
+            return Pelanggan::create($validated);
+        });
 
         return response()->json([
             'success' => true,

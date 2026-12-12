@@ -33,6 +33,10 @@ class Supplier extends Model
 
     public function digunakan(): bool
     {
+        if (array_key_exists('pembelians_exists', $this->attributes)) {
+            return (bool) $this->attributes['pembelians_exists'];
+        }
+
         return $this->pembelians()->exists();
     }
 

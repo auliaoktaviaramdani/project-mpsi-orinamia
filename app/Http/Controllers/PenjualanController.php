@@ -12,6 +12,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class PenjualanController extends Controller
 {
@@ -102,7 +103,7 @@ class PenjualanController extends Controller
             'ln_jatuh_tempo' => ['required', 'date'],
         ]);
 
-        DB::transaction(function () use ($validated) {
+        $penjualan = DB::transaction(function () use ($validated) {
             $total = 0;
             foreach ($validated['items'] as $item) {
                 $total += (float) $item['qty'] * (float) $item['harga_satuan'];
@@ -159,7 +160,16 @@ class PenjualanController extends Controller
                 'jatuh_tempo' => $validated['ln_jatuh_tempo'],
                 'status' => $lnJumlah <= 0 ? 'LUNAS' : 'BELUM_BAYAR',
             ]);
+
+            return $penjualan;
         });
+
+        Log::info('penjualan.created', [
+            'actor_id' => Auth::id(),
+            'penjualan_id' => $penjualan->id,
+            'no_jual' => $penjualan->no_jual,
+            'total' => (float) $penjualan->total,
+        ]);
 
         return redirect()->route('penjualan.index')
             ->with('success', 'Pesanan berhasil dicatat beserta Invoice DP dan Invoice Pelunasan.');
@@ -245,6 +255,14 @@ class PenjualanController extends Controller
 
         $penjualan->refresh();
 
+        Log::info('penjualan.shipped', [
+            'actor_id' => Auth::id(),
+            'penjualan_id' => $penjualan->id,
+            'no_jual' => $penjualan->no_jual,
+            'tgl_kirim' => $tglKirim,
+            'ln_jatuh_tempo' => $pelunasanUpdated ? $lnJatuhTempo : null,
+        ]);
+
         $successMsg = $pelunasanUpdated
             ? 'Pesanan ditandai TERKIRIM ('.Fmt::tglPendek($tglKirim).'). Jatuh tempo Invoice Pelunasan diatur ke '.Fmt::tglPendek($lnJatuhTempo).'.'
             : 'Pesanan ditandai TERKIRIM pada '.Fmt::tglPendek($tglKirim).'.';
@@ -283,6 +301,8 @@ class PenjualanController extends Controller
             return back()->with('error', 'Pesanan tidak dapat dihapus karena sudah memiliki pembayaran tercatat atau berstatus Terkirim.');
         }
 
+        $noJual = $penjualan->no_jual;
+
         try {
             DB::transaction(function () use ($penjualan) {
                 $penjualan->details()->delete();
@@ -293,7 +313,12 @@ class PenjualanController extends Controller
             return back()->with('error', 'Pesanan tidak dapat dihapus karena masih terikat dengan data transaksi lain.');
         }
 
+        Log::info('penjualan.deleted', [
+            'actor_id' => Auth::id(),
+            'no_jual' => $noJual,
+        ]);
+
         return redirect()->route('penjualan.index')
-            ->with('success', 'Transaksi pesanan '.$penjualan->no_jual.' berhasil dihapus.');
+            ->with('success', 'Transaksi pesanan '.$noJual.' berhasil dihapus.');
     }
 }

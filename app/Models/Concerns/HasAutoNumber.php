@@ -8,44 +8,53 @@ trait HasAutoNumber
 {
     /**
      * Generate nomor urut untuk entitas statis (Pelanggan, Supplier, Bahan Baku).
+     * Menggunakan lockForUpdate() dan perbandingan numerik agar aman dari race condition
+     * serta urutan string saat melewati 999 (mis. PL-1000).
      * Format: PREFIX-NNN  (e.g. PL-001, SP-001, BB-001)
      */
     protected static function generateStaticNumber(string $prefix, string $column, string $table): string
     {
-        $last = DB::table($table)
+        $codes = DB::table($table)
             ->where($column, 'like', "{$prefix}-%")
-            ->orderByDesc($column)
-            ->value($column);
+            ->lockForUpdate()
+            ->pluck($column);
 
-        $next = 1;
-        if ($last) {
-            $parts = explode('-', $last);
-            $next = ((int) end($parts)) + 1;
+        $max = 0;
+        foreach ($codes as $code) {
+            $parts = explode('-', (string) $code);
+            $num = (int) end($parts);
+            if ($num > $max) {
+                $max = $num;
+            }
         }
 
-        return $prefix.'-'.str_pad($next, 3, '0', STR_PAD_LEFT);
+        return $prefix.'-'.str_pad((string) ($max + 1), 3, '0', STR_PAD_LEFT);
     }
 
     /**
      * Generate nomor urut berbasis bulan/tahun (Penjualan, Pembelian, Invoice).
+     * Menggunakan lockForUpdate() dan perbandingan numerik agar aman dari race condition.
      * Format: PREFIX-YYYYMM-NNN  (e.g. PJ-202610-001)
      */
     protected static function generateMonthlyNumber(string $prefix, string $column, string $table, ?string $period = null): string
     {
         $period = $period ?? now()->format('Ym');
 
-        $last = DB::table($table)
+        $codes = DB::table($table)
             ->where($column, 'like', "{$prefix}-{$period}-%")
-            ->orderByDesc($column)
-            ->value($column);
+            ->lockForUpdate()
+            ->pluck($column);
 
-        $next = 1;
-        if ($last) {
-            $parts = explode('-', $last);
-            $next = ((int) end($parts)) + 1;
+        $max = 0;
+        foreach ($codes as $code) {
+            $parts = explode('-', (string) $code);
+            $num = (int) end($parts);
+            if ($num > $max) {
+                $max = $num;
+            }
         }
 
-        return $prefix.'-'.$period.'-'.str_pad($next, 3, '0', STR_PAD_LEFT);
+        return $prefix.'-'.$period.'-'.str_pad((string) ($max + 1), 3, '0', STR_PAD_LEFT);
     }
 
     // -------------------------------------------------------------------------

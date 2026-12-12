@@ -36,6 +36,10 @@ class BahanBaku extends Model
 
     public function digunakan(): bool
     {
+        if (array_key_exists('detail_belis_exists', $this->attributes)) {
+            return (bool) $this->attributes['detail_belis_exists'];
+        }
+
         return $this->detailBelis()->exists();
     }
 }

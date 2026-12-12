@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Concerns\HasAutoNumber;
 use App\Models\Supplier;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class SupplierController extends Controller
 {
@@ -21,6 +23,7 @@ class SupplierController extends Controller
         $q = trim((string) request('q'));
 
         $suppliers = Supplier::query()
+            ->withExists('pembelians')
             ->when($q !== '', fn ($query) => $query->where(function ($w) use ($q) {
                 $w->where('nama', 'like', "%{$q}%")
                     ->orWhere('no_supplier', 'like', "%{$q}%");
@@ -47,10 +50,12 @@ class SupplierController extends Controller
             'tlp' => ['nullable', 'string', 'max:30'],
         ]);
 
-        $validated['no_supplier'] = Supplier::nextNoSupplier();
-        $validated['is_active'] = true;
+        DB::transaction(function () use ($validated) {
+            $validated['no_supplier'] = Supplier::nextNoSupplier();
+            $validated['is_active'] = true;
 
-        Supplier::create($validated);
+            Supplier::create($validated);
+        });
 
         return redirect()->route('master.supplier.index')
             ->with('success', 'Supplier berhasil ditambahkan.');
@@ -83,7 +88,11 @@ class SupplierController extends Controller
             return back()->with('error', 'Supplier tidak dapat dihapus karena sudah digunakan dalam transaksi.');
         }
 
-        $supplier->delete();
+        try {
+            $supplier->delete();
+        } catch (QueryException) {
+            return back()->with('error', 'Supplier tidak dapat dihapus karena masih terikat dengan data transaksi.');
+        }
 
         return redirect()->route('master.supplier.index')
             ->with('success', 'Supplier berhasil dihapus.');
@@ -100,10 +109,12 @@ class SupplierController extends Controller
             'tlp' => ['nullable', 'string', 'max:30'],
         ]);
 
-        $validated['no_supplier'] = Supplier::nextNoSupplier();
-        $validated['is_active'] = true;
+        $supplier = DB::transaction(function () use ($validated) {
+            $validated['no_supplier'] = Supplier::nextNoSupplier();
+            $validated['is_active'] = true;
 
-        $supplier = Supplier::create($validated);
+            return Supplier::create($validated);
+        });
 
         return response()->json([
             'success' => true,
