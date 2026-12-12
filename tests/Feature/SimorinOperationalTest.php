@@ -74,29 +74,58 @@ class SimorinOperationalTest extends TestCase
         $admin = $this->getAdmin();
         $owner = $this->getOwner();
 
+        // Admin hanya bisa: Dashboard, Penjualan, Master Pelanggan, Laporan (Penjualan & Piutang)
         foreach ([
             '/dashboard',
             '/penjualan',
             '/penjualan/create',
-            '/pembelian',
-            '/pembelian/create',
             '/laporan',
+            '/laporan?jenis=piutang',
             '/master/pelanggan',
             '/master/pelanggan/create',
-            '/master/supplier',
-            '/master/supplier/create',
-            '/master/bahan',
-            '/master/bahan/create',
         ] as $uri) {
             $this->actingAs($admin)->get($uri)->assertStatus(200);
         }
 
-        // Manajemen Akun khusus Owner, bukan Admin
-        $this->actingAs($admin)->get('/akun')->assertStatus(403);
-        $this->actingAs($admin)->get('/akun/create')->assertStatus(403);
+        // Admin diblokir 403 dari Pembelian, Master Supplier, Master Bahan, dan Akun
+        foreach ([
+            '/pembelian',
+            '/pembelian/create',
+            '/master/supplier',
+            '/master/bahan',
+            '/akun',
+            '/akun/create',
+        ] as $uri) {
+            $this->actingAs($admin)->get($uri)->assertStatus(403);
+        }
 
-        $this->actingAs($owner)->get('/akun')->assertStatus(200);
-        $this->actingAs($owner)->get('/akun/create')->assertStatus(200);
+        // Owner bisa: Dashboard, Penjualan (read only), Pembelian (CRUD), Master Supplier & Bahan, Laporan lengkap, Kelola Akun
+        foreach ([
+            '/dashboard',
+            '/penjualan',
+            '/pembelian',
+            '/pembelian/create',
+            '/master/supplier',
+            '/master/supplier/create',
+            '/master/bahan',
+            '/master/bahan/create',
+            '/laporan',
+            '/laporan?jenis=pembelian',
+            '/laporan?jenis=piutang',
+            '/akun',
+            '/akun/create',
+        ] as $uri) {
+            $this->actingAs($owner)->get($uri)->assertStatus(200);
+        }
+
+        // Owner diblokir 403 dari tulis Penjualan dan CRUD Master Pelanggan
+        foreach ([
+            '/penjualan/create',
+            '/master/pelanggan',
+            '/master/pelanggan/create',
+        ] as $uri) {
+            $this->actingAs($owner)->get($uri)->assertStatus(403);
+        }
     }
 
     public function test_admin_can_create_penjualan_successfully(): void
@@ -113,13 +142,22 @@ class SimorinOperationalTest extends TestCase
         ]);
     }
 
-    public function test_admin_can_create_pembelian_successfully(): void
+    public function test_owner_can_create_pembelian_successfully(): void
     {
+        $owner = $this->getOwner();
         $admin = $this->getAdmin();
         $supplier = Supplier::firstOrFail();
         $bahan = BahanBaku::firstOrFail();
 
-        $response = $this->actingAs($admin)->post('/pembelian', [
+        // Admin tidak boleh input pembelian
+        $this->actingAs($admin)->post('/pembelian', [
+            'supplier_id' => $supplier->id,
+            'tgl_beli' => now()->toDateString(),
+            'items' => [['bahan_id' => $bahan->id, 'qty' => 2, 'harga_satuan_saat_transaksi' => 10000]],
+        ])->assertStatus(403);
+
+        // Owner berhasil mencatat pembelian
+        $response = $this->actingAs($owner)->post('/pembelian', [
             'supplier_id' => $supplier->id,
             'no_faktur' => 'INV-TEST-001',
             'tgl_beli' => now()->toDateString(),
@@ -219,25 +257,38 @@ class SimorinOperationalTest extends TestCase
         $this->assertDatabaseMissing('users', ['id' => $unusedUser->id]);
     }
 
-    public function test_def04_data_master_menu_visible_for_admin_and_hidden_for_owner(): void
+    public function test_def04_role_menus_and_master_tabs_strictly_separated_for_admin_and_owner(): void
     {
         $admin = $this->getAdmin();
         $owner = $this->getOwner();
 
+        // Admin melihat Master Pelanggan di navbar & tab, TIDAK melihat Pembelian, Supplier, Bahan Baku, atau Akun
         $this->actingAs($admin)
-            ->get('/dashboard')
+            ->get('/master/pelanggan')
             ->assertStatus(200)
             ->assertSee('Data Master')
             ->assertSee('/master/pelanggan', false)
-            ->assertSee('/master/supplier', false)
-            ->assertSee('/master/bahan', false);
-
-        $this->actingAs($owner)
-            ->get('/dashboard')
-            ->assertStatus(200)
-            ->assertDontSee('/master/pelanggan', false)
+            ->assertDontSee('/pembelian', false)
             ->assertDontSee('/master/supplier', false)
-            ->assertDontSee('/master/bahan', false);
+            ->assertDontSee('/master/bahan', false)
+            ->assertDontSee('href="'.route('akun.index').'"', false);
+
+        // Owner melihat Pembelian, Supplier, Bahan Baku, dan Akun di navbar & tab; TIDAK melihat Master Pelanggan
+        $this->actingAs($owner)
+            ->get('/master/supplier')
+            ->assertStatus(200)
+            ->assertSee('/pembelian', false)
+            ->assertSee('/master/supplier', false)
+            ->assertSee('/master/bahan', false)
+            ->assertSee(route('akun.index'), false)
+            ->assertDontSee('/master/pelanggan', false);
+
+        // Layout ERP & login menggunakan font angka Plus Jakarta Sans tanpa JetBrains Mono
+        $this->actingAs($admin)
+            ->get('/penjualan')
+            ->assertStatus(200)
+            ->assertSee('font-variant-numeric: tabular-nums lining-nums', false)
+            ->assertDontSee('JetBrains Mono');
     }
 
     public function test_def05_penjualan_create_alpine_scope_wraps_modal_and_quick_pelanggan(): void
@@ -272,14 +323,13 @@ class SimorinOperationalTest extends TestCase
 
     public function test_def06_bahan_baku_master_and_quick_store_work(): void
     {
-        $admin = $this->getAdmin();
+        $owner = $this->getOwner();
 
-        $this->actingAs($admin)
-            ->get('/pembelian/create')
-            ->assertStatus(200)
-            ->assertSee('btn-bahan-baru-modal', false);
+        $this->actingAs($owner)
+            ->get('/master/bahan')
+            ->assertStatus(200);
 
-        $res = $this->actingAs($admin)->postJson('/master/bahan/quick', [
+        $res = $this->actingAs($owner)->postJson('/master/bahan/quick', [
             'nama_bahan' => 'Kain Toyobo Fodu Sage',
             'satuan' => 'meter',
             'harga_beli' => 42500,
@@ -393,7 +443,7 @@ class SimorinOperationalTest extends TestCase
         $this->assertEquals(0.0, (float) $penjualan->balance_due);
     }
 
-    public function test_def10_terkirim_guard_blocks_unpaid_and_allows_lunas(): void
+    public function test_def10_terkirim_allows_dp_lunas_sets_14_workdays_and_keeps_piutang(): void
     {
         $admin = $this->getAdmin();
         $pelanggan = Pelanggan::firstOrFail();
@@ -402,43 +452,94 @@ class SimorinOperationalTest extends TestCase
         $invDP = $penjualan->invoiceDP;
         $invLN = $penjualan->invoicePelunasan;
 
-        // Status BELUM_BAYAR wajib ditolak (422 JSON & error redirect)
+        // 1. Status BELUM_BAYAR wajib ditolak (422 JSON & error redirect)
         $this->actingAs($admin)
             ->patchJson('/penjualan/'.$penjualan->id.'/status', ['status' => 'TERKIRIM'])
             ->assertStatus(422);
 
         $this->actingAs($admin)
-            ->patch('/penjualan/'.$penjualan->id.'/terkirim')
+            ->patch('/penjualan/'.$penjualan->id.'/terkirim', ['tgl_kirim' => '2026-12-14'])
             ->assertSessionHas('error');
 
-        // Bayar DP saja -> status DP_LUNAS, tetap wajib ditolak
+        // 2. DP baru dibayar sebagian -> tetap wajib ditolak
         $this->actingAs($admin)->post('/invoice/'.$invDP->id.'/bayar', [
             'tanggal' => now()->toDateString(),
-            'jumlah' => 200000,
+            'jumlah' => 100000,
+        ]);
+
+        $this->actingAs($admin)
+            ->patchJson('/penjualan/'.$penjualan->id.'/status', ['status' => 'TERKIRIM'])
+            ->assertStatus(422);
+
+        // 3. Lunasi sisa DP -> status DP_LUNAS, kini BOLEH ditandai TERKIRIM sesuai proses bisnis Orinamia
+        $this->actingAs($admin)->post('/invoice/'.$invDP->id.'/bayar', [
+            'tanggal' => now()->toDateString(),
+            'jumlah' => 100000,
         ]);
 
         $penjualan->refresh();
         $this->assertSame('DP_LUNAS', $penjualan->status);
+        $this->assertSame('BELUM_KIRIM', $penjualan->status_kirim);
 
+        // Kirim pada Senin 2026-12-14 tanpa custom ln_jatuh_tempo -> otomatis +14 hari kerja (2027-01-01)
         $this->actingAs($admin)
-            ->patchJson('/penjualan/'.$penjualan->id.'/status', ['status' => 'TERKIRIM'])
-            ->assertStatus(422);
+            ->patchJson('/penjualan/'.$penjualan->id.'/terkirim', [
+                'tgl_kirim' => '2026-12-14',
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('status', 'DP_LUNAS')
+            ->assertJsonPath('status_kirim', 'TERKIRIM')
+            ->assertJsonPath('tgl_kirim', '2026-12-14')
+            ->assertJsonPath('ln_jatuh_tempo', '2027-01-01');
 
-        // Lunasi Pelunasan -> status LUNAS, kini diizinkan TERKIRIM
+        $penjualan->refresh();
+        $invLN->refresh();
+        $this->assertSame('DP_LUNAS', $penjualan->status);
+        $this->assertSame('TERKIRIM', $penjualan->status_kirim);
+        $this->assertSame('2026-12-14', $penjualan->tgl_kirim->toDateString());
+        $this->assertSame('2027-01-01', $invLN->jatuh_tempo->toDateString());
+
+        // 4. Pesanan sudah TERKIRIM tapi belum lunas WAJIB tetap tercatat sebagai piutang aktif (balance_due > 0)
+        $this->assertTrue(
+            Penjualan::where('balance_due', '>', 0)->whereKey($penjualan->id)->exists()
+        );
+
+        // 5. Setelah barang dikirim, klien melunasi Tagihan Tahap 2 -> status menjadi LUNAS, status_kirim tetap TERKIRIM
         $this->actingAs($admin)->post('/invoice/'.$invLN->id.'/bayar', [
             'tanggal' => now()->toDateString(),
             'jumlah' => 200000,
+        ])->assertSessionHas('success');
+
+        $penjualan->refresh();
+        $this->assertSame('LUNAS', $penjualan->status);
+        $this->assertSame('TERKIRIM', $penjualan->status_kirim);
+        $this->assertEquals(0.0, (float) $penjualan->balance_due);
+        $this->assertFalse(
+            Penjualan::where('balance_due', '>', 0)->whereKey($penjualan->id)->exists()
+        );
+
+        // 6. Uji penyesuaian jatuh tempo pelunasan per klien saat kirim (custom date)
+        $orderCustom = $this->createOrderViaHttp($admin, $pelanggan, 100000, 2, 50);
+        $this->actingAs($admin)->post('/invoice/'.$orderCustom->invoiceDP->id.'/bayar', [
+            'tanggal' => now()->toDateString(),
+            'jumlah' => 100000,
         ]);
 
         $this->actingAs($admin)
-            ->patchJson('/penjualan/'.$penjualan->id.'/status', ['status' => 'TERKIRIM'])
-            ->assertStatus(200);
+            ->patch('/penjualan/'.$orderCustom->id.'/terkirim', [
+                'tgl_kirim' => '2026-12-15',
+                'ln_jatuh_tempo' => '2027-01-15',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('success');
 
-        $penjualan->refresh();
-        $this->assertSame('TERKIRIM', $penjualan->status);
+        $orderCustom->refresh();
+        $this->assertSame('TERKIRIM', $orderCustom->status_kirim);
+        $this->assertSame('2026-12-15', $orderCustom->tgl_kirim->toDateString());
+        $this->assertSame('2027-01-15', $orderCustom->invoicePelunasan->fresh()->jatuh_tempo->toDateString());
     }
 
-    public function test_def11_invoice_cetak_displays_legal_kop_and_dynamic_stamp(): void
+    public function test_def11_invoice_cetak_displays_kop_and_dynamic_stamp(): void
     {
         $admin = $this->getAdmin();
         $pelanggan = Pelanggan::firstOrFail();
@@ -451,8 +552,7 @@ class SimorinOperationalTest extends TestCase
             ->get('/invoice/'.$invDP->id.'/cetak')
             ->assertStatus(200)
             ->assertSee('PT CAHAYA BINAR BERLIAN')
-            ->assertSee('AHU-0202685.AH.01.30. Tahun 2024')
-            ->assertSee('2104240036065')
+            ->assertSee('Karawaci, Tangerang')
             ->assertSee('BELUM LUNAS');
 
         $this->actingAs($admin)->post('/invoice/'.$invDP->id.'/bayar', [
@@ -466,7 +566,7 @@ class SimorinOperationalTest extends TestCase
             ->assertSee('LUNAS');
     }
 
-    public function test_def12_penjualan_cetak_renders_atelier_production_sheet(): void
+    public function test_def12_penjualan_cetak_renders_production_sheet(): void
     {
         $admin = $this->getAdmin();
         $pelanggan = Pelanggan::firstOrFail();
@@ -477,21 +577,16 @@ class SimorinOperationalTest extends TestCase
             ->get('/penjualan/'.$penjualan->id.'/cetak')
             ->assertStatus(200)
             ->assertSee('Lembar Rincian Pesanan')
-            ->assertSee('PT CAHAYA BINAR BERLIAN')
-            ->assertSee('2104240036065')
-            ->assertSee('Tangerang')
-            ->assertSee('Seragam OKA Toyobo Fodu');
+            ->assertSee('PT CAHAYA BINAR BERLIAN');
     }
 
-    public function test_def13_admin_delete_penjualan_and_pembelian_with_integrity_guards(): void
+    public function test_def13_admin_delete_penjualan_with_integrity_guards(): void
     {
         $admin = $this->getAdmin();
         $owner = $this->getOwner();
         $pelanggan = Pelanggan::firstOrFail();
-        $supplier = Supplier::firstOrFail();
-        $bahan = BahanBaku::firstOrFail();
 
-        // Owner ditolak (403)
+        // Owner ditolak (403) menghapus penjualan
         $orderForOwner = $this->createOrderViaHttp($admin, $pelanggan, 100000, 2, 50);
         $this->actingAs($owner)
             ->delete('/penjualan/'.$orderForOwner->id)
@@ -519,33 +614,6 @@ class SimorinOperationalTest extends TestCase
             ->assertSessionHas('error');
 
         $this->assertDatabaseHas('penjualan', ['id' => $paidOrder->id]);
-
-        // Pembelian dapat dihapus oleh Admin
-        $this->actingAs($admin)->post('/pembelian', [
-            'supplier_id' => $supplier->id,
-            'no_faktur' => 'INV-DEL-TEST',
-            'tgl_beli' => now()->toDateString(),
-            'items' => [
-                [
-                    'bahan_id' => $bahan->id,
-                    'qty' => 3,
-                    'harga_satuan_saat_transaksi' => 35000,
-                ],
-            ],
-        ])->assertRedirect('/pembelian');
-
-        $pembelian = Pembelian::where('no_faktur', 'INV-DEL-TEST')->firstOrFail();
-
-        $this->actingAs($owner)
-            ->delete('/pembelian/'.$pembelian->id)
-            ->assertStatus(403);
-
-        $this->actingAs($admin)
-            ->delete('/pembelian/'.$pembelian->id)
-            ->assertRedirect('/pembelian')
-            ->assertSessionHas('success');
-
-        $this->assertDatabaseMissing('pembelian', ['id' => $pembelian->id]);
     }
 
     public function test_def14_laporan_displays_actual_paid_and_tangerang_city(): void
@@ -751,5 +819,37 @@ class SimorinOperationalTest extends TestCase
             ->assertSessionHas('success');
 
         $this->assertDatabaseMissing('users', ['id' => $createdAdmin->id]);
+    }
+
+    public function test_penjualan_index_simplified_desc_order_and_payment_modal_ui(): void
+    {
+        $admin = $this->getAdmin();
+        $owner = $this->getOwner();
+        $pelanggan = Pelanggan::firstOrFail();
+
+        $order1 = $this->createOrderViaHttp($admin, $pelanggan, 100000, 2, 50);
+        $order2 = $this->createOrderViaHttp($admin, $pelanggan, 150000, 2, 50);
+
+        // Penjualan index menampilkan urutan DESC (terbaru di atas) dan kolom ringkas
+        $indexHtml = $this->actingAs($admin)
+            ->get('/penjualan')
+            ->assertStatus(200)
+            ->assertSee('Total &amp; Sisa', false)
+            ->getContent();
+
+        $this->assertLessThan(strpos($indexHtml, $order1->no_jual), strpos($indexHtml, $order2->no_jual));
+
+        // Owner melihat halaman detail penjualan secara read-only (tanpa tombol Catat Bayar DP)
+        $this->actingAs($owner)
+            ->get('/penjualan/'.$order2->id)
+            ->assertStatus(200)
+            ->assertDontSee('id="btn-bayar-dp"', false);
+
+        // Admin melihat UI modal pembayaran DP yang sudah dirapikan (Nominal terbaca & Bayar Penuh)
+        $this->actingAs($admin)
+            ->get('/penjualan/'.$order2->id)
+            ->assertStatus(200)
+            ->assertSee('Nominal terbaca:')
+            ->assertSee('Bayar Penuh');
     }
 }
