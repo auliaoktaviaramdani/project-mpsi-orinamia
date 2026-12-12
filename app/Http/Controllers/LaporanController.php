@@ -11,7 +11,7 @@ class LaporanController extends Controller
     private function getRows(string $jenis, string $dari, string $sampai)
     {
         return match ($jenis) {
-            'penjualan' => Penjualan::with('pelanggan')
+            'penjualan' => Penjualan::with(['pelanggan', 'invoiceDP', 'invoicePelunasan'])
                 ->whereBetween('tgl_jual', [$dari, $sampai])
                 ->orderBy('tgl_jual', 'desc')
                 ->get(),
@@ -21,7 +21,7 @@ class LaporanController extends Controller
                 ->orderBy('tgl_beli', 'desc')
                 ->get(),
 
-            'piutang' => Penjualan::with('pelanggan')
+            'piutang' => Penjualan::with(['pelanggan', 'invoiceDP', 'invoicePelunasan'])
                 ->whereIn('status', ['BELUM_BAYAR', 'DP_LUNAS', 'LUNAS'])
                 ->where('balance_due', '>', 0)
                 ->whereBetween('tgl_jual', [$dari, $sampai])
