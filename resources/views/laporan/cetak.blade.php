@@ -154,6 +154,9 @@
         <div style="font-size:0.8rem;color:#5E586E;margin-top:2px;">
           Periode: <strong class="font-num">{{ Fmt::date($dari) }}</strong> s/d <strong class="font-num">{{ Fmt::date($sampai) }}</strong>
         </div>
+        @if(!empty($search))
+        <div style="font-size:0.75rem;color:#5E586E;margin-top:2px;">Kata kunci: <strong>{{ $search }}</strong></div>
+        @endif
         <div style="font-size:0.72rem;color:#5E586E;margin-top:2px;">
           Dicetak: <span class="font-num">{{ Fmt::tgl(now()) }} {{ now()->format('H:i') }} WIB</span>
         </div>
@@ -201,7 +204,7 @@
               <td style="text-align:center;">{{ $idx + 1 }}</td>
               <td class="font-num" style="font-weight:600;">{{ $row->no_jual }}</td>
               <td class="font-num">{{ Fmt::date($row->tgl_jual) }}</td>
-              <td>{{ $row->pelanggan->nama_pelanggan ?? 'Umum' }}</td>
+              <td>{{ $row->pelanggan->nama ?? 'Umum' }}</td>
               <td class="font-num" style="text-align:right;">{{ Fmt::rupiah($row->total) }}</td>
               <!-- DEF-14: Kolom Terbayar menggunakan $row->paid aktual -->
               <td class="font-num" style="text-align:right;color:#047857;">{{ Fmt::rupiah($row->paid) }}</td>
@@ -222,8 +225,8 @@
               <td style="text-align:center;">{{ $idx + 1 }}</td>
               <td class="font-num" style="font-weight:600;">{{ $row->no_jual }}</td>
               <td class="font-num">{{ Fmt::date($row->tgl_jual) }}</td>
-              <td>{{ $row->pelanggan->nama_pelanggan ?? 'Umum' }}</td>
-              <td class="font-num">{{ $row->pelanggan->telp ?? '-' }}</td>
+              <td>{{ $row->pelanggan->nama ?? 'Umum' }}</td>
+              <td class="font-num">{{ $row->pelanggan->tlp ?? '-' }}</td>
               <td class="font-num" style="text-align:right;">{{ Fmt::rupiah($row->total) }}</td>
               <td class="font-num" style="text-align:right;color:#047857;">{{ Fmt::rupiah($row->paid) }}</td>
               <td class="font-num" style="text-align:right;font-weight:700;color:#B91C1C;">

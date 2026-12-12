@@ -17,13 +17,27 @@ class PembelianController extends Controller
 {
     use HasAutoNumber;
 
-    public function index()
+    public function index(Request $request)
     {
-        $pembelians = Pembelian::with(['supplier', 'user'])
-            ->orderByDesc('tgl_beli')
-            ->paginate(25);
+        $search = trim((string) $request->get('q', ''));
 
-        return view('pembelian.index', compact('pembelians'));
+        $pembelians = Pembelian::with(['supplier', 'user'])
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('no_beli', 'like', "%{$search}%")
+                        ->orWhere('no_faktur', 'like', "%{$search}%")
+                        ->orWhereHas('supplier', function ($sq) use ($search) {
+                            $sq->where('nama', 'like', "%{$search}%")
+                                ->orWhere('no_supplier', 'like', "%{$search}%");
+                        });
+                });
+            })
+            ->orderByDesc('tgl_beli')
+            ->orderByDesc('id')
+            ->paginate(25)
+            ->withQueryString();
+
+        return view('pembelian.index', compact('pembelians', 'search'));
     }
 
     public function show(Pembelian $pembelian)

@@ -30,9 +30,12 @@
       <h1 class="font-editorial" style="font-size:1.75rem;font-weight:600;color:var(--text);letter-spacing:-0.01em;">
         Laporan Keuangan &amp; Operasional
       </h1>
+      <p style="font-size:0.875rem;color:var(--muted);margin-top:4px;">
+        Rekapitulasi transaksi penjualan busana, pengeluaran bahan baku, dan monitoring piutang aktif.
+      </p>
     </div>
     <div style="display:flex;align-items:center;gap:10px;">
-      <a href="{{ route('laporan.show', ['jenis' => $jenis, 'dari' => $dari, 'sampai' => $sampai]) }}"
+      <a href="{{ route('laporan.show', array_filter(['jenis' => $jenis, 'dari' => $dari, 'sampai' => $sampai, 'q' => $search])) }}"
          target="_blank"
          class="btn-outline"
          id="btn-cetak-laporan"
@@ -70,6 +73,17 @@
         <div>
           <label class="form-label" for="sampai">Sampai Tanggal</label>
           <input type="date" id="sampai" name="sampai" value="{{ $sampai }}" class="form-input font-num" required>
+        </div>
+
+        <!-- Pencarian (Revisi #14) -->
+        <div>
+          <label class="form-label" for="q">Cari</label>
+          <div style="position:relative;">
+            <i class="ph ph-magnifying-glass" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:1rem;pointer-events:none;" aria-hidden="true"></i>
+            <input type="search" id="q" name="q" value="{{ $search }}" class="form-input"
+                   style="padding-left:36px;" placeholder="No. transaksi / nama..."
+                   aria-label="Cari berdasarkan nomor transaksi atau nama">
+          </div>
         </div>
 
         <!-- Submit Button -->
@@ -226,7 +240,7 @@
                   <td>
                     <span class="font-num" style="color:var(--muted);font-size:0.8125rem;">{{ Fmt::date($row->tgl_jual) }}</span>
                   </td>
-                  <td style="font-weight:600;">{{ $row->pelanggan->nama_pelanggan ?? 'Umum' }}</td>
+                  <td style="font-weight:600;">{{ $row->pelanggan->nama ?? 'Umum' }}</td>
                   <td class="font-num" style="text-align:right;font-weight:600;">{{ Fmt::rupiah($row->total) }}</td>
                   <td class="font-num" style="text-align:right;color:var(--success);font-weight:600;">{{ Fmt::rupiah($row->paid) }}</td>
                   <td class="font-num" style="text-align:right;font-weight:700;color:{{ $row->balance_due > 0 ? 'var(--danger)' : 'var(--success)' }};">
@@ -272,8 +286,8 @@
                   <td>
                     <span class="font-num" style="color:var(--muted);font-size:0.8125rem;">{{ Fmt::date($row->tgl_jual) }}</span>
                   </td>
-                  <td style="font-weight:600;">{{ $row->pelanggan->nama_pelanggan ?? 'Umum' }}</td>
-                  <td class="font-num" style="font-size:0.8125rem;color:var(--muted);">{{ $row->pelanggan->telp ?? '-' }}</td>
+                  <td style="font-weight:600;">{{ $row->pelanggan->nama ?? 'Umum' }}</td>
+                  <td class="font-num" style="font-size:0.8125rem;color:var(--muted);">{{ $row->pelanggan->tlp ?? '-' }}</td>
                   <td class="font-num" style="text-align:right;">{{ Fmt::rupiah($row->total) }}</td>
                   <!-- DEF-14: Kolom Terbayar menggunakan $row->paid aktual -->
                   <td class="font-num" style="text-align:right;color:var(--success);font-weight:600;">{{ Fmt::rupiah($row->paid) }}</td>

@@ -17,9 +17,38 @@
     @endcan
   </div>
 
+  <!-- Pencarian (Revisi #14) -->
+  <div class="panel" style="padding:14px 16px;margin-bottom:16px;">
+    <form action="{{ route('pembelian.index') }}" method="GET" style="display:flex;align-items:center;gap:8px;max-width:420px;" role="search">
+      <div style="position:relative;flex:1;">
+        <i class="ph ph-magnifying-glass" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:1rem;pointer-events:none;" aria-hidden="true"></i>
+        <input type="search" name="q" id="search-pembelian" value="{{ $search }}"
+               class="form-input" style="min-height:40px;padding-left:36px;padding-right:12px;font-size:0.8125rem;"
+               placeholder="Cari No. Beli, No. Faktur, atau supplier..."
+               aria-label="Cari pembelian berdasarkan nomor beli, nomor faktur, atau supplier">
+      </div>
+      <button type="submit" class="btn-outline" id="btn-cari-pembelian" style="min-height:40px;padding:6px 14px;font-size:0.8rem;">Cari</button>
+      @if($search !== '')
+      <a href="{{ route('pembelian.index') }}" class="btn-outline" style="min-height:40px;padding:6px 10px;font-size:0.8rem;" title="Reset pencarian" aria-label="Reset pencarian">
+        <i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i>
+      </a>
+      @endif
+    </form>
+  </div>
+
   @if($pembelians->isEmpty())
   <div class="panel" style="padding:64px 24px;text-align:center;">
     <i class="ph-duotone ph-shopping-bag" style="font-size:3rem;color:var(--muted);display:block;margin-bottom:14px;" aria-hidden="true"></i>
+    @if($search !== '')
+    <p class="font-editorial" style="font-size:1.375rem;font-weight:600;margin-bottom:8px;">Pembelian Tidak Ditemukan</p>
+    <p style="font-size:0.8375rem;color:var(--muted);max-width:400px;margin:0 auto 20px;">
+      Tidak ada pembelian yang cocok dengan kata kunci <strong style="color:var(--text);">{{ $search }}</strong>.
+    </p>
+    <a href="{{ route('pembelian.index') }}" class="btn-outline">
+      <i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i>
+      Tampilkan Semua Pembelian
+    </a>
+    @else
     <p class="font-editorial" style="font-size:1.375rem;font-weight:600;margin-bottom:8px;">Belum Ada Pembelian Bahan</p>
     <p style="font-size:0.8375rem;color:var(--muted);max-width:360px;margin:0 auto 20px;">
       Catat pembelian bahan baku dari supplier untuk melacak pengeluaran produksi dan snapshot HPP.
@@ -30,6 +59,7 @@
       Catat Pembelian Pertama
     </a>
     @endcan
+    @endif
   </div>
   @else
   <div class="panel" style="overflow-x:auto;">
@@ -76,10 +106,6 @@
             <div style="display:inline-flex;align-items:center;gap:6px;">
               <a href="{{ route('pembelian.show', $p) }}" class="btn-outline" style="font-size:0.75rem;min-height:36px;padding:4px 10px;">
                 Detail
-              </a>
-              <a href="{{ route('pembelian.cetak', $p) }}" class="btn-outline" style="font-size:0.75rem;min-height:36px;padding:4px 10px;" target="_blank" title="Cetak bukti pembelian" aria-label="Cetak bukti {{ $p->no_beli }}">
-                <i class="ph ph-printer" aria-hidden="true"></i>
-                Cetak
               </a>
               @can('admin')
               <button type="button" class="btn-danger" style="font-size:0.75rem;min-height:36px;padding:4px 10px;"
