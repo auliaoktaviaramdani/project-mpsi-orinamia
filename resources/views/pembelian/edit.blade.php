@@ -19,7 +19,7 @@
       <h1 class="font-editorial" style="font-size:1.625rem;font-weight:600;">Edit Pembelian</h1>
       <p style="font-size:0.8125rem;color:var(--muted);">
         No. Beli: <span class="font-num" style="font-weight:700;color:var(--accent);">{{ $pembelian->no_beli }}</span>
-        &bull; Item bahan &amp; harga tidak dapat diubah (snapshot BR-06).
+        &bull; Rincian bahan dan harga beli tetap mengikuti catatan transaksi awal.
       </p>
     </div>
   </div>

@@ -156,7 +156,7 @@
         </div>
 
         <div style="padding:16px 20px;background:var(--tint);border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
-          <span style="font-size:0.8375rem;color:var(--muted);">Total Nilai Pembelian (Snapshot HPP):</span>
+          <span style="font-size:0.8375rem;color:var(--muted);">Total Nilai Pembelian:</span>
           <span class="font-num" style="font-size:1.35rem;font-weight:700;color:var(--accent);" x-text="'Rp ' + formatNum(grandTotal)"></span>
         </div>
       </div>
@@ -235,7 +235,7 @@
       </div>
 
       <p style="font-size:0.78rem;color:var(--muted);margin-bottom:14px;">
-        Kode bahan (<span class="font-num">BB-NNN</span>) diterbitkan otomatis tanpa kolom stok mati sesuai model Make-to-Order.
+        Kode bahan (<span class="font-num">BB-NNN</span>) dibuat otomatis dan harga berfungsi sebagai acuan pembelian.
       </p>
 
       <template x-if="bahanError">

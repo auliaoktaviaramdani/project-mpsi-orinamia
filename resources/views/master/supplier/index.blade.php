@@ -34,7 +34,8 @@
   @if($suppliers->isEmpty())
   <div class="panel" style="padding:64px 24px;text-align:center;">
     <i class="ph-duotone ph-truck" style="font-size:2.75rem;color:var(--muted);display:block;margin-bottom:12px;" aria-hidden="true"></i>
-    <p class="font-editorial" style="font-size:1.375rem;font-weight:600;margin-bottom:8px;">{{ request('q') ? 'Supplier Tidak Ditemukan' : 'Belum Ada Supplier' }}</p>    <p style="font-size:0.8375rem;color:var(--muted);margin-bottom:16px;">Tambahkan data supplier untuk mencatat pengadaan bahan baku.</p>
+    <p class="font-editorial" style="font-size:1.375rem;font-weight:600;margin-bottom:8px;">{{ request('q') ? 'Supplier Tidak Ditemukan' : 'Belum Ada Supplier' }}</p>
+    <p style="font-size:0.8375rem;color:var(--muted);margin-bottom:16px;">Tambahkan data supplier untuk mencatat pengadaan bahan baku.</p>
     <a href="{{ route('master.supplier.create') }}" class="btn-primary">
       <i class="ph ph-plus" aria-hidden="true"></i> Tambah Supplier
     </a>

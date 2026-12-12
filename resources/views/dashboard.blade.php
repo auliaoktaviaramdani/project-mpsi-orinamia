@@ -86,7 +86,7 @@
       </div>
     </div>
 
-    <!-- Split Bento: Total Penjualan & Pembelian Bahan Baku -->
+    <!-- Split Bento: Ringkasan Penjualan & Pengadaan -->
     <div class="panel" style="grid-column:span 12;overflow:hidden;" id="card-penjualan">
       <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));">
 
@@ -96,7 +96,7 @@
             <span style="font-size:0.72rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">Total Penjualan</span>
             <i class="ph-duotone ph-receipt" style="font-size:1.35rem;color:var(--accent);" aria-hidden="true"></i>
           </div>
-          <h3 class="font-editorial" style="font-size:1.15rem;font-weight:600;margin-bottom:12px;">Pesanan Make-to-Order</h3>
+          <h3 class="font-editorial" style="font-size:1.15rem;font-weight:600;margin-bottom:12px;">Pesanan Pelanggan</h3>
           <div style="margin-bottom:14px;">
             <span style="font-size:0.875rem;font-weight:600;color:var(--muted);">Rp </span>
             <span class="font-num anim-kpi-counter" data-val="{{ (int) $totalPenjualan }}" style="font-size:1.75rem;font-weight:700;color:var(--text);">
@@ -109,7 +109,8 @@
           </div>
         </div>
 
-        <!-- Pembelian -->
+        @can('owner')
+        <!-- Pembelian (Khusus Owner / Pimpinan) -->
         <div style="padding:22px 24px;border-bottom:1px solid var(--border);">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
             <span style="font-size:0.72rem;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:0.05em;">Pembelian Bahan Baku</span>
@@ -124,9 +125,10 @@
           </div>
           <div style="border-top:1px dashed var(--border);padding-top:12px;display:flex;justify-content:space-between;font-size:0.76rem;color:var(--muted);">
             <span><strong class="font-num" style="color:var(--text);">{{ $jumlahFaktur }}</strong> Faktur Supplier</span>
-            <span>Snapshot Harga HPP</span>
+            <span>Pengadaan Bahan Baku</span>
           </div>
         </div>
+        @endcan
 
       </div>
     </div>
