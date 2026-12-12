@@ -106,8 +106,12 @@ Route::middleware('auth')->group(function () {
         Route::put('/master/bahan/{bahanBaku}', [BahanBakuController::class, 'update'])->name('master.bahan.update');
         Route::delete('/master/bahan/{bahanBaku}', [BahanBakuController::class, 'destroy'])->name('master.bahan.destroy');
         Route::post('/master/bahan/quick', [BahanBakuController::class, 'quickStore'])->name('master.bahan.quick');
+    });
 
-        // Manajemen Akun
+    // ---------------------------------------------------------------
+    // Manajemen Akun: khusus Owner / Pimpinan (kedudukan di atas Admin)
+    // ---------------------------------------------------------------
+    Route::middleware('role:owner')->group(function () {
         Route::get('/akun', [AkunController::class, 'index'])->name('akun.index');
         Route::get('/akun/create', [AkunController::class, 'create'])->name('akun.create');
         Route::post('/akun', [AkunController::class, 'store'])->name('akun.store');

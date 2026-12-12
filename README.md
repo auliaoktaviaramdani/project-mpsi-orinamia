@@ -6,7 +6,7 @@
   <img src="https://img.shields.io/badge/Laravel-13.x-FF2D20?style=for-the-badge&logo=laravel&logoColor=white" alt="Laravel 13">
   <img src="https://img.shields.io/badge/PHP-8.3%2B-777BB4?style=for-the-badge&logo=php&logoColor=white" alt="PHP 8.3+">
   <img src="https://img.shields.io/badge/Database-MySQL%20%2F%20MariaDB-4479A1?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL / MariaDB">
-  <img src="https://img.shields.io/badge/PHPUnit-20%20Passed%20(185%20Assertions)-1E7E4E?style=for-the-badge" alt="PHPUnit Passed">
+  <img src="https://img.shields.io/badge/PHPUnit-21%20Passed%20(211%20Assertions)-1E7E4E?style=for-the-badge" alt="PHPUnit Passed">
 </p>
 
 SIMORIN adalah aplikasi web manajemen operasional konveksi berbasis **Make-to-Order (MTO)** milik **PT Cahaya Binar Berlian** (**ORINAMIA Daily Wear & Konveksi**). Aplikasi ini menangani profil perusahaan publik, pencatatan pesanan seragam custom, penagihan dua termin (Uang Muka / DP dan Pelunasan), pengadaan bahan baku dengan snapshot harga riil, serta laporan penjualan, pembelian, dan piutang siap cetak.
@@ -71,7 +71,7 @@ Dokumen spesifikasi kebutuhan lengkap tersedia di [`docs/Dokumen_Spesifikasi_Keb
 
 ### 2. Autentikasi & Manajemen Akun (`/login`, `/akun`)
 - Login berbasis `username` dan `password` dengan tombol *show/hide password* (`ph-eye` / `ph-eye-slash`) yang mendukung navigasi keyboard.
-- Manajemen akun pengguna khusus Admin lengkap dengan kolom **Tanggal Pendaftaran**, proteksi penghapusan akun yang sedang login, dan guard *foreign key* agar penghapusan akun yang terikat transaksi tidak pernah memicu error `SQLSTATE[23000]`.
+- Manajemen akun pengguna khusus **Owner / Pimpinan** (berkedudukan di atas Admin Operasional) lengkap dengan kolom **Tanggal Pendaftaran**, proteksi akun sendiri/Owner terakhir, dan guard *foreign key* agar penghapusan akun yang terikat transaksi tidak pernah memicu error `SQLSTATE[23000]`.
 
 ### 3. Dashboard Eksekutif (`/dashboard`)
 - Menampilkan ringkasan omzet penjualan, total piutang berjalan, total pengeluaran bahan baku, jumlah pesanan aktif, dan progres pelunasan kas.
@@ -168,7 +168,7 @@ Skema relasional di [`database/sql/orinamia.sql`](database/sql/orinamia.sql) ter
 | Hapus Pesanan / Pembelian (dengan guard) | Ya | Tidak |
 | Cetak Invoice, Lembar Produksi, & Laporan | Ya | Ya |
 | Kelola Data Master (Pelanggan, Supplier, Bahan) | Penuh (CRUD) | Tidak |
-| Kelola Akun Pengguna (`/akun`) | Penuh (CRUD) | Tidak |
+| Kelola Akun Pengguna (`/akun`) | Tidak | Penuh (CRUD Admin & Owner) |
 
 ### Kredensial Akun Default (Data Awal SQL)
 
@@ -264,7 +264,7 @@ php vendor/laravel/pint/builds/pint --test
 php artisan view:clear
 ```
 
-Status verifikasi terkini: **20 tests, 185 assertions lulus** dan **Laravel Pint passed**.
+Status verifikasi terkini: **21 tests, 211 assertions lulus** dan **Laravel Pint passed**.
 
 ---
 
@@ -275,8 +275,8 @@ Pengembangan SIMORIN dilakukan menggunakan strategi *branch per kontributor* seb
 | Anggota | Branch Kerja | Fokus Tanggung Jawab |
 |---|---|---|
 | **Mika** | `dev-mika` | Arsitektur inti, halaman publik, layout & motion ERP, urutan pembayaran & guard, dokumentasi, dan pengujian |
-| **Cita** | `dev-cita` | Modul Data Master (Pelanggan, Supplier, Bahan Baku) dan navigasi tab master |
-| **Aul** | `dev-aul` | Modul Pembelian Bahan Baku, Laporan Keuangan & Piutang, serta cetak dokumen laporan |
+| **Cita** | `dev-rochita` | Modul Data Master (Pelanggan, Supplier, Bahan Baku) dan navigasi tab master |
+| **Aul** | `dev-aulia` | Modul Pembelian Bahan Baku, Laporan Keuangan & Piutang, serta cetak dokumen laporan |
 | **Syakiroh** | `dev-syakiroh` | Modul Autentikasi, Manajemen Akun Pengguna, Dashboard, serta cetak Invoice & Lembar Produksi |
 
 Aturan kolaborasi:
