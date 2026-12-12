@@ -51,6 +51,16 @@ class User extends Authenticatable
      */
     public function digunakan(): bool
     {
+        if (
+            array_key_exists('penjualans_exists', $this->attributes)
+            && array_key_exists('pembelians_exists', $this->attributes)
+            && array_key_exists('pembayarans_exists', $this->attributes)
+        ) {
+            return (bool) $this->attributes['penjualans_exists']
+                || (bool) $this->attributes['pembelians_exists']
+                || (bool) $this->attributes['pembayarans_exists'];
+        }
+
         return $this->penjualans()->exists()
             || $this->pembelians()->exists()
             || $this->pembayarans()->exists();

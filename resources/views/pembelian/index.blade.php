@@ -51,7 +51,7 @@
     @else
     <p class="font-editorial" style="font-size:1.375rem;font-weight:600;margin-bottom:8px;">Belum Ada Pembelian Bahan</p>
     <p style="font-size:0.8375rem;color:var(--muted);max-width:360px;margin:0 auto 20px;">
-      Catat pembelian bahan baku dari supplier untuk melacak pengeluaran produksi dan snapshot HPP.
+      Catat pembelian bahan baku dari supplier untuk memantau pengeluaran pengadaan bahan.
     </p>
     @can('owner')
     <a href="{{ route('pembelian.create') }}" class="btn-primary">

@@ -12,6 +12,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -990,5 +991,87 @@ class SimorinOperationalTest extends TestCase
         $bahanHtml = $this->actingAs($owner)->get('/master/bahan')->assertOk()->getContent();
         $this->assertLessThan(strpos($bahanHtml, $b1->no_bahan), strpos($bahanHtml, $b2->no_bahan));
         $this->actingAs($owner)->get('/master/bahan?q=Beta')->assertOk()->assertSee('Kain Audit Beta')->assertDontSee('Kain Audit Alpha');
+    }
+
+    public function test_login_rate_limiting_blocks_after_five_failed_attempts(): void
+    {
+        $username = 'throttle_user_'.uniqid();
+        $key = 'login:'.strtolower($username).'|127.0.0.1';
+        RateLimiter::clear($key);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->post('/login', [
+                'username' => $username,
+                'password' => 'salah-terus',
+            ])->assertSessionHasErrors('username');
+        }
+
+        // Percobaan ke-6 wajib terkena throttle
+        $this->post('/login', [
+            'username' => $username,
+            'password' => 'salah-terus',
+        ])->assertSessionHasErrors('username');
+
+        $errorMsg = (string) session('errors')->first('username');
+        $this->assertStringContainsString('Terlalu banyak percobaan login.', $errorMsg);
+
+        RateLimiter::clear($key);
+    }
+
+    public function test_has_auto_number_handles_numeric_rollover_above_999(): void
+    {
+        Pelanggan::create([
+            'no_pelanggan' => 'PL-999',
+            'nama' => 'Pelanggan Batas 999',
+            'tlp' => '08111111111',
+            'alamat' => 'Tangerang',
+            'is_active' => true,
+        ]);
+
+        $this->assertSame('PL-1000', Pelanggan::nextNoPelanggan());
+
+        Pelanggan::create([
+            'no_pelanggan' => 'PL-1000',
+            'nama' => 'Pelanggan Batas 1000',
+            'tlp' => '08222222222',
+            'alamat' => 'Tangerang',
+            'is_active' => true,
+        ]);
+
+        $this->assertSame('PL-1001', Pelanggan::nextNoPelanggan());
+    }
+
+    public function test_dashboard_pembelian_card_and_print_headers_follow_audit_standards(): void
+    {
+        $admin = $this->getAdmin();
+        $owner = $this->getOwner();
+        $today = now()->toDateString();
+
+        // Admin tidak melihat kartu nominal Pembelian Bahan Baku di Dashboard; Owner melihatnya
+        $this->actingAs($admin)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertDontSee('Pembelian Bahan Baku');
+
+        $this->actingAs($owner)
+            ->get('/dashboard')
+            ->assertOk()
+            ->assertSee('Pembelian Bahan Baku');
+
+        // Kop cetak Laporan & Pembelian tidak memuat SK Kemenkumham maupun NIB
+        $this->actingAs($owner)
+            ->get("/laporan/cetak?jenis=penjualan&dari={$today}&sampai={$today}")
+            ->assertOk()
+            ->assertDontSee('AHU-0202685')
+            ->assertDontSee('2104240036065');
+
+        $pembelian = Pembelian::first();
+        if ($pembelian) {
+            $this->actingAs($owner)
+                ->get('/pembelian/'.$pembelian->id.'/cetak')
+                ->assertOk()
+                ->assertDontSee('AHU-0202685')
+                ->assertDontSee('2104240036065');
+        }
     }
 }

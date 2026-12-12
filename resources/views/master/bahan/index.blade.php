@@ -35,7 +35,8 @@
   @if($bahans->isEmpty())
   <div class="panel" style="padding:64px 24px;text-align:center;">
     <i class="ph-duotone ph-swatches" style="font-size:2.75rem;color:var(--muted);display:block;margin-bottom:12px;" aria-hidden="true"></i>
-    <p class="font-editorial" style="font-size:1.375rem;font-weight:600;margin-bottom:8px;">{{ request('q') ? 'Bahan Tidak Ditemukan' : 'Belum Ada Bahan Baku' }}</p>    <p style="font-size:0.8375rem;color:var(--muted);margin-bottom:16px;">Tambahkan jenis kain, benang, atau aksesoris beserta harga referensinya.</p>
+    <p class="font-editorial" style="font-size:1.375rem;font-weight:600;margin-bottom:8px;">{{ request('q') ? 'Bahan Tidak Ditemukan' : 'Belum Ada Bahan Baku' }}</p>
+    <p style="font-size:0.8375rem;color:var(--muted);margin-bottom:16px;">Tambahkan jenis kain, benang, atau aksesoris beserta harga referensinya.</p>
     <a href="{{ route('master.bahan.create') }}" class="btn-primary">
       <i class="ph ph-plus" aria-hidden="true"></i> Tambah Bahan Baku
     </a>

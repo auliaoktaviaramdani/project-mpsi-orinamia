@@ -8,7 +8,7 @@
     </a>
     <div>
       <h1 class="font-editorial" style="font-size:1.5rem;font-weight:600;">Tambah Bahan Baku</h1>
-      <p style="font-size:0.8rem;color:var(--muted);">Kode Otomatis: <span class="font-num" style="font-weight:700;color:var(--accent);">{{ $noBahan }}</span> &bull; Katalog tanpa stok mati (MTO)</p>
+      <p style="font-size:0.8rem;color:var(--muted);">Kode Otomatis: <span class="font-num" style="font-weight:700;color:var(--accent);">{{ $noBahan }}</span> &bull; Daftar acuan bahan baku</p>
     </div>
   </div>
   <div class="panel" style="padding:24px;">

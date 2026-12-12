@@ -8,6 +8,7 @@ use App\Support\Fmt;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 class PembayaranController extends Controller
 {
@@ -116,6 +117,16 @@ class PembayaranController extends Controller
         $lockedInvoice = $result['invoice'];
         $isOrderLunas = $penjualan->status === 'LUNAS';
         $isInvoiceLunas = $lockedInvoice->status === 'LUNAS';
+
+        Log::info('pembayaran.recorded', [
+            'actor_id' => Auth::id(),
+            'penjualan_id' => $penjualan->id,
+            'no_jual' => $penjualan->no_jual,
+            'invoice_id' => $lockedInvoice->id,
+            'jenis' => $lockedInvoice->jenis,
+            'jumlah' => round((float) $validated['jumlah'], 2),
+            'status_pesanan' => $penjualan->status,
+        ]);
 
         $celebration = [
             'type' => $isOrderLunas ? 'lunas' : 'payment',

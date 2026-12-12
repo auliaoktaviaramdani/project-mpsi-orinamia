@@ -138,7 +138,7 @@
           </div>
           <div style="font-size:0.7rem;letter-spacing:0.2em;color:#6E387A;font-weight:700;">ORINAMIA DAILY WEAR &amp; KONVEKSI</div>
           <div style="font-size:0.72rem;color:#5E586E;margin-top:3px;">
-            SK AHU-0202685.AH.01.30. Tahun 2024 &bull; NIB 2104240036065 &bull; Karawaci, Tangerang
+            Jl. Tongkol Raya No. 20C Perum 1, Karawaci, Tangerang &bull; WA: 0857 1610 7394
           </div>
         </div>
       </div>

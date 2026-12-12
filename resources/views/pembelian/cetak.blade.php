@@ -44,7 +44,6 @@
       <div style="font-size:1.05rem;font-weight:800;letter-spacing:0.04em;color:#24222A;">PT CAHAYA BINAR BERLIAN</div>
       <div style="font-size:0.7rem;letter-spacing:0.18em;color:#6E387A;font-weight:700;margin-top:2px;">ORINAMIA DAILY WEAR &amp; KONVEKSI</div>
       <p style="font-size:0.75rem;color:#5E586E;margin-top:6px;line-height:1.55;">
-        SK Kemenkumham: <span class="font-num">AHU-0202685.AH.01.30. Tahun 2024</span> &bull; NIB: <span class="font-num">2104240036065</span><br>
         Jl. Tongkol Raya No. 20C Perum 1, Karawaci, Tangerang &bull; WA: 0857 1610 7394
       </p>
     </div>

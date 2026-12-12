@@ -36,6 +36,10 @@ class Pelanggan extends Model
      */
     public function digunakan(): bool
     {
+        if (array_key_exists('penjualans_exists', $this->attributes)) {
+            return (bool) $this->attributes['penjualans_exists'];
+        }
+
         return $this->penjualans()->exists();
     }
 
