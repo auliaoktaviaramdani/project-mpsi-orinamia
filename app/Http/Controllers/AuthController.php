@@ -2,14 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Cache\RateLimiter as CacheRateLimiter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
+    private function loginLimiter(): CacheRateLimiter
+    {
+        $store = app()->environment('testing') ? 'array' : 'file';
+
+        return new CacheRateLimiter(Cache::store($store));
+    }
+
     public function showLogin()
     {
         if (Auth::check()) {
@@ -26,10 +34,11 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        $limiter = $this->loginLimiter();
         $throttleKey = 'login:'.Str::lower(trim($credentials['username'])).'|'.$request->ip();
 
-        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
-            $seconds = RateLimiter::availableIn($throttleKey);
+        if ($limiter->tooManyAttempts($throttleKey, 5)) {
+            $seconds = $limiter->availableIn($throttleKey);
             Log::warning('auth.login_throttled', [
                 'username' => $credentials['username'],
                 'ip' => $request->ip(),
@@ -44,7 +53,7 @@ class AuthController extends Controller
         }
 
         if (Auth::attempt(['username' => $credentials['username'], 'password' => $credentials['password']], $request->boolean('remember'))) {
-            RateLimiter::clear($throttleKey);
+            $limiter->clear($throttleKey);
             $request->session()->regenerate();
 
             Log::info('auth.login_success', [
@@ -56,7 +65,7 @@ class AuthController extends Controller
             return redirect()->intended(route('dashboard'));
         }
 
-        RateLimiter::hit($throttleKey, 60);
+        $limiter->hit($throttleKey, 60);
         Log::warning('auth.login_failed', [
             'username' => $credentials['username'],
             'ip' => $request->ip(),
