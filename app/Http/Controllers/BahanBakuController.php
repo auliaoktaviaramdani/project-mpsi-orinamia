@@ -10,9 +10,25 @@ class BahanBakuController extends Controller
 {
     use HasAutoNumber;
 
+    /**
+     * Daftar bahan baku.
+     * - Bisa dicari lewat ?q= (nama atau kode bahan)
+     * - Diurutkan DESC berdasarkan kode (kode terbesar di atas)
+     */
     public function index()
     {
-        $bahans = BahanBaku::orderBy('no_bahan')->paginate(25);
+
+        $q = trim((string) request('q'));
+
+        $bahans = BahanBaku::query()
+            // Filter hanya jalan kalau kata kunci diisi
+            ->when($q !== '', fn ($query) => $query->where(function ($w) use ($q) {
+                $w->where('nama_bahan', 'like', "%{$q}%")
+                    ->orWhere('no_bahan', 'like', "%{$q}%");
+            }))
+            ->orderByDesc('no_bahan')
+            ->paginate(25)
+            ->withQueryString(); // kata kunci tetap terbawa saat pindah halaman
 
         return view('master.bahan.index', compact('bahans'));
     }
