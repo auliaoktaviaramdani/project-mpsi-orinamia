@@ -7,6 +7,7 @@ use App\Models\Concerns\HasAutoNumber;
 use App\Models\DetailBeli;
 use App\Models\Pembelian;
 use App\Models\Supplier;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -91,5 +92,25 @@ class PembelianController extends Controller
         $pembelian->load(['supplier', 'user', 'details.bahan']);
 
         return view('pembelian.cetak', compact('pembelian'));
+    }
+
+    /**
+     * Hapus transaksi pembelian bahan baku khusus Admin (DEF-13)
+     */
+    public function destroy(Pembelian $pembelian)
+    {
+        $noBeli = $pembelian->no_beli;
+
+        try {
+            DB::transaction(function () use ($pembelian) {
+                $pembelian->details()->delete();
+                $pembelian->delete();
+            });
+        } catch (QueryException) {
+            return back()->with('error', 'Transaksi pembelian tidak dapat dihapus karena masih terikat dengan data lain.');
+        }
+
+        return redirect()->route('pembelian.index')
+            ->with('success', 'Transaksi pembelian '.$noBeli.' berhasil dihapus.');
     }
 }
