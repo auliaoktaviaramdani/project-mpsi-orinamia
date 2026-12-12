@@ -8,19 +8,33 @@
   <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
     <div>
       <h1 class="font-editorial" style="font-size:1.75rem;font-weight:600;">Data Master Pelanggan</h1>
-      <p style="font-size:0.8375rem;color:var(--muted);margin-top:4px;">Daftar instansi, rumah sakit, dan mitra pelanggan. Penghapusan dikunci jika sudah terpakai dalam transaksi.</p>
     </div>
     <a href="{{ route('master.pelanggan.create') }}" class="btn-primary" id="btn-pelanggan-baru">
       <i class="ph ph-plus-circle" style="font-size:1.05rem;" aria-hidden="true"></i>
       Tambah Pelanggan
     </a>
   </div>
+  <!-- Form Pencarian Pelanggan (?q=) -->
+  <form action="{{ route('master.pelanggan.index') }}" method="GET" role="search"
+        style="display:flex;align-items:center;gap:8px;max-width:380px;margin-bottom:16px;">
+    <div style="position:relative;flex:1;">
+      <i class="ph ph-magnifying-glass" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;" aria-hidden="true"></i>
+      <input type="search" name="q" value="{{ request('q') }}"
+             class="form-input" style="min-height:40px;padding-left:36px;font-size:0.8125rem;"
+             placeholder="Cari kode atau nama pelanggan..." aria-label="Cari pelanggan">
+    </div>
+    <button type="submit" class="btn-outline" style="min-height:40px;padding:6px 14px;font-size:0.8rem;">Cari</button>
+    @if(request('q'))
+    <a href="{{ route('master.pelanggan.index') }}" class="btn-outline" style="min-height:40px;padding:6px 10px;" aria-label="Reset pencarian">
+      <i class="ph ph-arrow-counter-clockwise" aria-hidden="true"></i>
+    </a>
+    @endif
+  </form>
 
   @if($pelanggans->isEmpty())
   <div class="panel" style="padding:64px 24px;text-align:center;">
     <i class="ph-duotone ph-buildings" style="font-size:2.75rem;color:var(--muted);display:block;margin-bottom:12px;" aria-hidden="true"></i>
-    <p class="font-editorial" style="font-size:1.375rem;font-weight:600;margin-bottom:8px;">Belum Ada Pelanggan</p>
-    <p style="font-size:0.8375rem;color:var(--muted);margin-bottom:16px;">Tambahkan pelanggan instansi atau perorangan untuk mulai mencatat pesanan.</p>
+    <p class="font-editorial" style="font-size:1.375rem;font-weight:600;margin-bottom:8px;">{{ request('q') ? 'Pelanggan Tidak Ditemukan' : 'Belum Ada Pelanggan' }}</p>    <p style="font-size:0.8375rem;color:var(--muted);margin-bottom:16px;">Tambahkan pelanggan instansi atau perorangan untuk mulai mencatat pesanan.</p>
     <a href="{{ route('master.pelanggan.create') }}" class="btn-primary">
       <i class="ph ph-plus" aria-hidden="true"></i> Tambah Pelanggan
     </a>

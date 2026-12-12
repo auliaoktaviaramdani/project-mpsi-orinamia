@@ -10,13 +10,27 @@ class PelangganController extends Controller
 {
     use HasAutoNumber;
 
+        /**
+     * Daftar pelanggan.
+     * - Bisa dicari lewat ?q= (nama atau kode pelanggan)
+     * - Diurutkan DESC berdasarkan kode
+     */
     public function index()
     {
-        $pelanggans = Pelanggan::orderBy('no_pelanggan')->paginate(25);
+        // Kata kunci dari form pencarian di master/pelanggan/index.blade.php
+        $q = trim((string) request('q'));
+
+        $pelanggans = Pelanggan::query()
+            ->when($q !== '', fn ($query) => $query->where(function ($w) use ($q) {
+                $w->where('nama', 'like', "%{$q}%")
+                  ->orWhere('no_pelanggan', 'like', "%{$q}%");
+            }))
+            ->orderByDesc('no_pelanggan')
+            ->paginate(25)
+            ->withQueryString();
 
         return view('master.pelanggan.index', compact('pelanggans'));
     }
-
     public function create()
     {
         $noPelanggan = Pelanggan::nextNoPelanggan();

@@ -10,9 +10,24 @@ class SupplierController extends Controller
 {
     use HasAutoNumber;
 
+        /**
+     * Daftar supplier.
+     * - Bisa dicari lewat ?q= (nama atau kode supplier)
+     * - Diurutkan DESC berdasarkan kode
+     */
     public function index()
     {
-        $suppliers = Supplier::orderBy('no_supplier')->paginate(25);
+        // Kata kunci dari form pencarian di master/supplier/index.blade.php
+        $q = trim((string) request('q'));
+
+        $suppliers = Supplier::query()
+            ->when($q !== '', fn ($query) => $query->where(function ($w) use ($q) {
+                $w->where('nama', 'like', "%{$q}%")
+                  ->orWhere('no_supplier', 'like', "%{$q}%");
+            }))
+            ->orderByDesc('no_supplier')
+            ->paginate(25)
+            ->withQueryString();
 
         return view('master.supplier.index', compact('suppliers'));
     }
