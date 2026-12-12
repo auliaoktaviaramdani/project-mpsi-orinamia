@@ -2,7 +2,7 @@
 @section('title', 'Pesanan Baru')
 
 @section('content')
-<div style="max-width:900px;margin:0 auto;">
+<div style="max-width:900px;margin:0 auto;" x-data="pesananForm()">
 
   <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
     <a href="{{ route('penjualan.index') }}" class="btn-outline" style="min-height:36px;padding:4px 12px;font-size:0.8rem;">
@@ -17,7 +17,7 @@
     </div>
   </div>
 
-  <form action="{{ route('penjualan.store') }}" method="POST" id="form-pesanan" x-data="pesananForm()">
+  <form action="{{ route('penjualan.store') }}" method="POST" id="form-pesanan">
     @csrf
 
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;">
@@ -38,7 +38,7 @@
               </select>
               @if(auth()->user()->role === 'admin')
               <button type="button" class="btn-outline" style="min-height:42px;padding:6px 12px;white-space:nowrap;font-size:0.75rem;"
-                      @click="showNewPelanggan = true" id="btn-pelanggan-baru">
+                      @click="showNewPelanggan = true; $nextTick(() => $refs.qpNama && $refs.qpNama.focus())" id="btn-pelanggan-baru">
                 + Baru
               </button>
               @endif
@@ -208,7 +208,8 @@
         @csrf
         <div style="margin-bottom:12px;">
           <label class="form-label">Nama Instansi / Pelanggan *</label>
-          <input type="text" id="qp-nama" class="form-input" required placeholder="cth. PT Maju Bersama" autofocus>
+          <input type="text" id="qp-nama" class="form-input" required placeholder="cth. PT Maju Bersama" x-ref="qpNama">
+          <p x-show="qpErrors.nama" x-text="qpErrors.nama" style="color:#7F1D1D;font-size:0.75rem;margin-top:4px;"></p>
         </div>
         <div style="margin-bottom:12px;">
           <label class="form-label">No. Telepon</label>
@@ -219,8 +220,10 @@
           <textarea id="qp-alamat" class="form-input" rows="2" placeholder="Kota atau alamat lengkap"></textarea>
         </div>
         <div style="display:flex;justify-content:flex-end;gap:8px;">
-          <button type="button" class="btn-outline" @click="showNewPelanggan = false">Batal</button>
-          <button type="submit" class="btn-primary" id="btn-simpan-pelanggan-baru">Simpan Pelanggan</button>
+          <button type="button" class="btn-outline" @click="showNewPelanggan = false; qpErrors = {}">Batal</button>
+          <button type="submit" class="btn-primary" id="btn-simpan-pelanggan-baru" :disabled="qpLoading">
+            <span x-text="qpLoading ? 'Menyimpan...' : 'Simpan Pelanggan'"></span>
+          </button>
         </div>
       </form>
     </div>
@@ -235,6 +238,8 @@
 function pesananForm() {
   return {
     showNewPelanggan: false,
+    qpLoading: false,
+    qpErrors: {},
     dpPersen: {{ old('dp_persen', 50) }},
     items: [{ nama_item: '', ukuran: '', qty: 1, harga_satuan: 0, subtotal: 0 }],
 
@@ -266,29 +271,49 @@ function pesananForm() {
     },
 
     async submitQuickPelanggan() {
-      const data = {
-        nama:   document.getElementById('qp-nama').value,
-        tlp:    document.getElementById('qp-tlp').value,
-        alamat: document.getElementById('qp-alamat').value,
-        _token: document.querySelector('meta[name="csrf-token"]').content,
-      };
-      const res = await fetch('{{ route('master.pelanggan.quick') }}', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': data._token },
-        body: JSON.stringify(data),
-      });
-      const json = await res.json();
-      if (json.success) {
-        const sel = document.getElementById('pelanggan_id');
-        const opt = document.createElement('option');
-        opt.value   = json.pelanggan.id;
-        opt.text    = json.pelanggan.no_pelanggan + ' - ' + json.pelanggan.nama;
-        opt.selected = true;
-        sel.appendChild(opt);
-        this.showNewPelanggan = false;
-        document.getElementById('qp-nama').value   = '';
-        document.getElementById('qp-tlp').value    = '';
-        document.getElementById('qp-alamat').value = '';
+      this.qpErrors = {};
+      this.qpLoading = true;
+      const token = document.querySelector('meta[name="csrf-token"]').content;
+      try {
+        const res = await fetch('{{ route('master.pelanggan.quick') }}', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json',
+            'X-CSRF-TOKEN': token,
+          },
+          body: JSON.stringify({
+            nama:   document.getElementById('qp-nama').value,
+            tlp:    document.getElementById('qp-tlp').value,
+            alamat: document.getElementById('qp-alamat').value,
+          }),
+        });
+
+        if (res.status === 422) {
+          const err = await res.json();
+          const e = err.errors || {};
+          this.qpErrors = { nama: (e.nama || [])[0] };
+          return;
+        }
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+
+        const json = await res.json();
+        if (json.success) {
+          const sel = document.getElementById('pelanggan_id');
+          const opt = document.createElement('option');
+          opt.value    = json.pelanggan.id;
+          opt.text     = json.pelanggan.no_pelanggan + ' - ' + json.pelanggan.nama;
+          opt.selected = true;
+          sel.appendChild(opt);
+          this.showNewPelanggan = false;
+          document.getElementById('qp-nama').value   = '';
+          document.getElementById('qp-tlp').value    = '';
+          document.getElementById('qp-alamat').value = '';
+        }
+      } catch (e) {
+        alert('Gagal menyimpan pelanggan. Coba lagi atau muat ulang halaman.');
+      } finally {
+        this.qpLoading = false;
       }
     },
   };
