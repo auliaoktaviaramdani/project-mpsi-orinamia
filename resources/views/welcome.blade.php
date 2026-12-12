@@ -166,8 +166,9 @@
 
     .font-editorial { font-family: 'Newsreader', Georgia, serif; }
     .font-num {
-      font-family: 'JetBrains Mono', monospace;
-      font-variant-numeric: tabular-nums;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      font-variant-numeric: tabular-nums lining-nums;
+      letter-spacing: -0.01em;
       white-space: nowrap;
     }
 
@@ -2058,8 +2059,8 @@
           </div>
           <div class="process-step">
             <div class="font-num" style="font-size:0.78rem;font-weight:700;color:var(--accent);margin-bottom:10px;">TAHAP 04</div>
-            <h3 style="font-size:1.05rem;font-weight:700;margin-bottom:8px;">Pelunasan &amp; Kirim</h3>
-            <p style="font-size:0.84rem;color:var(--muted);line-height:1.6;">Penerbitan Invoice Pelunasan (maks H+7 faktur) diikuti pengiriman terverifikasi ke alamat instansi.</p>
+            <h3 style="font-size:1.05rem;font-weight:700;margin-bottom:8px;">Pengiriman &amp; Pelunasan</h3>
+            <p style="font-size:0.84rem;color:var(--muted);line-height:1.6;">Pengiriman barang ke alamat instansi setelah produksi dan QC selesai, diikuti penerbitan Invoice Pelunasan (maks 14 hari kerja, fleksibel per klien).</p>
           </div>
         </div>
 
@@ -2163,7 +2164,7 @@
                   <strong id="calc-dp-val" class="font-num" style="color:var(--accent);font-size:1rem;" x-text="'Rp ' + Math.round(dispDp).toLocaleString('id-ID')"></strong>
                 </div>
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-                  <span style="color:var(--muted);">Termin II / Pelunasan <span class="font-num" x-text="(100 - calcDp) + '%'"></span> (Maks H+7)</span>
+                  <span style="color:var(--muted);">Termin II / Pelunasan <span class="font-num" x-text="(100 - calcDp) + '%'"></span> (Maks 14 Hari Kerja)</span>
                   <strong id="calc-ln-val" class="font-num" style="color:var(--ink);font-size:1rem;" x-text="'Rp ' + Math.round(dispLn).toLocaleString('id-ID')"></strong>
                 </div>
               </div>

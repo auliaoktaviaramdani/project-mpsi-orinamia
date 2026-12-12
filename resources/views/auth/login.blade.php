@@ -64,7 +64,7 @@
       transition: background-color 200ms ease, color 200ms ease;
     }
     .font-editorial { font-family: 'Newsreader', Georgia, serif; }
-    .font-num { font-family: 'JetBrains Mono', monospace; font-variant-numeric: tabular-nums; }
+    .font-num { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums lining-nums; letter-spacing: -0.01em; }
 
     .ribbon {
       position: fixed; top: 0; left: 0; right: 0; height: 3px;
