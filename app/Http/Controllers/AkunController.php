@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -78,7 +79,15 @@ class AkunController extends Controller
             return back()->with('error', 'Tidak dapat menghapus akun yang sedang digunakan.');
         }
 
-        $akun->delete();
+        if ($akun->digunakan()) {
+            return back()->with('error', 'Akun tidak dapat dihapus karena masih tercatat dalam riwayat transaksi penjualan, pembelian, atau pembayaran.');
+        }
+
+        try {
+            $akun->delete();
+        } catch (QueryException) {
+            return back()->with('error', 'Akun tidak dapat dihapus karena masih terikat dengan data transaksi di sistem.');
+        }
 
         return redirect()->route('akun.index')
             ->with('success', 'Akun berhasil dihapus.');

@@ -41,4 +41,18 @@ class User extends Authenticatable
     {
         return $this->hasMany(Pembayaran::class);
     }
+
+    // -------------------------------------------------------------------------
+    // Helpers
+    // -------------------------------------------------------------------------
+
+    /**
+     * Apakah akun sudah tercatat pada transaksi penjualan, pembelian, atau pembayaran?
+     */
+    public function digunakan(): bool
+    {
+        return $this->penjualans()->exists()
+            || $this->pembelians()->exists()
+            || $this->pembayarans()->exists();
+    }
 }
