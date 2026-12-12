@@ -11,13 +11,23 @@ use Illuminate\Validation\Rule;
 
 class AkunController extends Controller
 {
-    public function index()
+        public function index(Request $request)
     {
-        $akuns = User::orderByRaw("CASE WHEN role = 'owner' THEN 0 ELSE 1 END")
-            ->orderBy('name')
+        $search = trim((string) $request->get('q', ''));
+
+        $akuns = User::query()
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                        ->orWhere('username', 'like', "%{$search}%")
+                        ->orWhere('role', 'like', "%{$search}%");
+                });
+            })
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->get();
 
-        return view('master.akun.index', compact('akuns'));
+        return view('master.akun.index', compact('akuns', 'search'));
     }
 
     public function create()

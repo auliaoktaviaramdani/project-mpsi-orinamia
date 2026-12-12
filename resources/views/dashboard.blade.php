@@ -150,10 +150,6 @@
         <i class="ph ph-shopping-bag" aria-hidden="true"></i>
         Catat Pembelian Bahan
       </a>
-      <a href="{{ route('master.bahan.index') }}" class="btn-outline">
-        <i class="ph ph-swatches" aria-hidden="true"></i>
-        Katalog Bahan Baku
-      </a>
       @endcan
       <a href="{{ route('laporan.index') }}" class="btn-outline">
         <i class="ph ph-chart-line-up" aria-hidden="true"></i>

@@ -71,16 +71,6 @@ class PenjualanController extends Controller
     }
 
     /**
-     * Cetak Lembar Rincian Pesanan untuk tim potong & jahit produksi atelier (FR-INV-02 / DEF-12)
-     */
-    public function cetak(Penjualan $penjualan)
-    {
-        $penjualan->load(['pelanggan', 'user', 'details', 'invoices.pembayarans']);
-
-        return view('penjualan.cetak', compact('penjualan'));
-    }
-
-    /**
      * Form buat pesanan baru
      */
     public function create()

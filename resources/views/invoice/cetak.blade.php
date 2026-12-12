@@ -25,13 +25,13 @@
   </button>
 </div>
 
-<!-- Lembar A4 (DEF-11: Kop Resmi PT Cahaya Binar Berlian + AHU/NIB + Stempel LUNAS/BELUM LUNAS) -->
+<!-- Lembar A4 (DEF-11: Kop Resmi PT Cahaya Binar Berlian + Alamat  + Stempel LUNAS/BELUM LUNAS) -->
 <div id="invoice-print" style="max-width:820px;margin:0 auto;background:#FFFFFF;border:1px solid #E4DFEC;border-radius:10px;padding:44px 48px;color:#24222A;position:relative;">
 
   <!-- Header Invoice & Kop Resmi PT -->
   <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px;border-bottom:2px solid #6E387A;padding-bottom:24px;margin-bottom:24px;">
 
-    <!-- Logo, Badan Hukum, & Legalitas Resmi -->
+    <!-- Logo, Badan Hukum, & Alamat -->
     <div style="max-width:440px;">
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
         <svg width="48" height="48" viewBox="0 0 100 100" fill="none" role="img" aria-label="Logo Orinamia" style="flex-shrink:0;">
@@ -51,9 +51,7 @@
       </div>
 
       <div style="font-size:0.76rem;color:#4B4659;line-height:1.6;">
-        <div><strong>SK Kemenkumham RI:</strong> <span class="font-num">AHU-0202685.AH.01.30. Tahun 2024</span></div>
-        <div><strong>Nomor Induk Berusaha (NIB):</strong> <span class="font-num">2104240036065</span></div>
-        <div style="margin-top:4px;color:#5E586E;">
+        <div style="color:#5E586E;">
           Atelier: Jl. Tongkol Raya No. 20C Perum 1, Karawaci, Tangerang<br>
           Workshop: Jl. Cibodas Raya No. 10D Perum 1, Karawaci, Tangerang &bull; WA: <span class="font-num">0857 1610 7394</span>
         </div>

@@ -27,7 +27,6 @@
           'status_label' => $p->status_label,
           'can_delete' => $canDelete,
           'show_url' => route('penjualan.show', $p),
-          'cetak_url' => route('penjualan.cetak', $p),
           'delete_url' => route('penjualan.destroy', $p),
           'details' => $p->details->map(fn ($d) => [
               'nama_item' => $d->nama_item,
@@ -378,10 +377,6 @@
               Buka Detail &amp; Catat Pembayaran
             </a>
             <div style="display:flex;gap:8px;">
-              <a :href="selected.cetak_url" target="_blank" class="btn-outline" style="flex:1;font-size:0.78rem;">
-                <i class="ph ph-printer" aria-hidden="true"></i>
-                Lembar Produksi
-              </a>
               @can('admin')
               <button type="button" class="btn-danger" style="font-size:0.78rem;"
                       :disabled="!selected.can_delete"

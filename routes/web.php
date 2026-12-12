@@ -50,7 +50,6 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::get('/penjualan/{penjualan}', [PenjualanController::class, 'show'])->name('penjualan.show');
-    Route::get('/penjualan/{penjualan}/cetak', [PenjualanController::class, 'cetak'])->name('penjualan.cetak');
 
     // Invoice cetak (semua user bisa cetak)
     Route::get('/invoice/{invoice}/cetak', [InvoiceController::class, 'cetak'])->name('invoice.cetak');

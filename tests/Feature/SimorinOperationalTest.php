@@ -21,7 +21,7 @@ class SimorinOperationalTest extends TestCase
     {
         return User::where('role', 'admin')->first() ?? User::create([
             'name' => 'Admin Pengujian',
-            'username' => 'admin_test_'.uniqid(),
+            'username' => 'admin_test_' . uniqid(),
             'password' => Hash::make('password'),
             'role' => 'admin',
         ]);
@@ -31,7 +31,7 @@ class SimorinOperationalTest extends TestCase
     {
         return User::where('role', 'owner')->first() ?? User::create([
             'name' => 'Owner Pengujian',
-            'username' => 'owner_test_'.uniqid(),
+            'username' => 'owner_test_' . uniqid(),
             'password' => Hash::make('password'),
             'role' => 'owner',
         ]);
@@ -74,20 +74,22 @@ class SimorinOperationalTest extends TestCase
         $admin = $this->getAdmin();
         $owner = $this->getOwner();
 
-        foreach ([
-            '/dashboard',
-            '/penjualan',
-            '/penjualan/create',
-            '/pembelian',
-            '/pembelian/create',
-            '/laporan',
-            '/master/pelanggan',
-            '/master/pelanggan/create',
-            '/master/supplier',
-            '/master/supplier/create',
-            '/master/bahan',
-            '/master/bahan/create',
-        ] as $uri) {
+        foreach (
+            [
+                '/dashboard',
+                '/penjualan',
+                '/penjualan/create',
+                '/pembelian',
+                '/pembelian/create',
+                '/laporan',
+                '/master/pelanggan',
+                '/master/pelanggan/create',
+                '/master/supplier',
+                '/master/supplier/create',
+                '/master/bahan',
+                '/master/bahan/create',
+            ] as $uri
+        ) {
             $this->actingAs($admin)->get($uri)->assertStatus(200);
         }
 
@@ -170,7 +172,7 @@ class SimorinOperationalTest extends TestCase
             ->assertSee('aria-label', false);
 
         $this->actingAs($owner)
-            ->get('/akun/'.$admin->id.'/edit')
+            ->get('/akun/' . $admin->id . '/edit')
             ->assertStatus(200)
             ->assertSee('ph-eye', false)
             ->assertSee('aria-label', false);
@@ -189,7 +191,7 @@ class SimorinOperationalTest extends TestCase
         // Akun yang terikat transaksi tidak boleh memicu SQLSTATE[23000]
         $usedUser = User::create([
             'name' => 'Staff Terikat',
-            'username' => 'staff_used_'.uniqid(),
+            'username' => 'staff_used_' . uniqid(),
             'password' => Hash::make('password123'),
             'role' => 'admin',
         ]);
@@ -197,7 +199,7 @@ class SimorinOperationalTest extends TestCase
         $this->createOrderViaHttp($usedUser, $pelanggan, 100000, 1, 50);
 
         $this->actingAs($owner)
-            ->delete('/akun/'.$usedUser->id)
+            ->delete('/akun/' . $usedUser->id)
             ->assertRedirect()
             ->assertSessionHas('error');
 
@@ -206,13 +208,13 @@ class SimorinOperationalTest extends TestCase
         // Akun admin yang belum terikat transaksi berhasil dihapus oleh Owner
         $unusedUser = User::create([
             'name' => 'Staff Baru Bebas',
-            'username' => 'staff_free_'.uniqid(),
+            'username' => 'staff_free_' . uniqid(),
             'password' => Hash::make('password123'),
             'role' => 'admin',
         ]);
 
         $this->actingAs($owner)
-            ->delete('/akun/'.$unusedUser->id)
+            ->delete('/akun/' . $unusedUser->id)
             ->assertRedirect('/akun')
             ->assertSessionHas('success');
 
@@ -333,7 +335,7 @@ class SimorinOperationalTest extends TestCase
 
         // DEF-09: input #pay-jumlah memakai step="any" dan bukan step="100"
         $this->actingAs($admin)
-            ->get('/penjualan/'.$penjualan->id)
+            ->get('/penjualan/' . $penjualan->id)
             ->assertStatus(200)
             ->assertSee('id="pay-jumlah"', false)
             ->assertSee('step="any"', false)
@@ -341,7 +343,7 @@ class SimorinOperationalTest extends TestCase
 
         // DEF-08: tolak nilai negatif
         $this->actingAs($admin)
-            ->post('/invoice/'.$invDP->id.'/bayar', [
+            ->post('/invoice/' . $invDP->id . '/bayar', [
                 'tanggal' => now()->toDateString(),
                 'jumlah' => -50000,
             ])
@@ -349,7 +351,7 @@ class SimorinOperationalTest extends TestCase
 
         // DEF-08: tolak overpayment melebihi sisa tagihan DP (875.000)
         $this->actingAs($admin)
-            ->post('/invoice/'.$invDP->id.'/bayar', [
+            ->post('/invoice/' . $invDP->id . '/bayar', [
                 'tanggal' => now()->toDateString(),
                 'jumlah' => 900000,
             ])
@@ -361,7 +363,7 @@ class SimorinOperationalTest extends TestCase
 
         // Bayar tepat Rp 875.000 (nominal bulat yang sebelumnya gagal di step="100")
         $this->actingAs($admin)
-            ->post('/invoice/'.$invDP->id.'/bayar', [
+            ->post('/invoice/' . $invDP->id . '/bayar', [
                 'tanggal' => now()->toDateString(),
                 'jumlah' => 875000,
             ])
@@ -374,7 +376,7 @@ class SimorinOperationalTest extends TestCase
 
         // Bayar ulang invoice DP yang sudah LUNAS harus ditolak
         $this->actingAs($admin)
-            ->post('/invoice/'.$invDP->id.'/bayar', [
+            ->post('/invoice/' . $invDP->id . '/bayar', [
                 'tanggal' => now()->toDateString(),
                 'jumlah' => 1000,
             ])
@@ -382,7 +384,7 @@ class SimorinOperationalTest extends TestCase
 
         // Lunasi invoice pelunasan
         $this->actingAs($admin)
-            ->post('/invoice/'.$invLN->id.'/bayar', [
+            ->post('/invoice/' . $invLN->id . '/bayar', [
                 'tanggal' => now()->toDateString(),
                 'jumlah' => 875000,
             ])
@@ -404,15 +406,15 @@ class SimorinOperationalTest extends TestCase
 
         // Status BELUM_BAYAR wajib ditolak (422 JSON & error redirect)
         $this->actingAs($admin)
-            ->patchJson('/penjualan/'.$penjualan->id.'/status', ['status' => 'TERKIRIM'])
+            ->patchJson('/penjualan/' . $penjualan->id . '/status', ['status' => 'TERKIRIM'])
             ->assertStatus(422);
 
         $this->actingAs($admin)
-            ->patch('/penjualan/'.$penjualan->id.'/terkirim')
+            ->patch('/penjualan/' . $penjualan->id . '/terkirim')
             ->assertSessionHas('error');
 
         // Bayar DP saja -> status DP_LUNAS, tetap wajib ditolak
-        $this->actingAs($admin)->post('/invoice/'.$invDP->id.'/bayar', [
+        $this->actingAs($admin)->post('/invoice/' . $invDP->id . '/bayar', [
             'tanggal' => now()->toDateString(),
             'jumlah' => 200000,
         ]);
@@ -421,17 +423,17 @@ class SimorinOperationalTest extends TestCase
         $this->assertSame('DP_LUNAS', $penjualan->status);
 
         $this->actingAs($admin)
-            ->patchJson('/penjualan/'.$penjualan->id.'/status', ['status' => 'TERKIRIM'])
+            ->patchJson('/penjualan/' . $penjualan->id . '/status', ['status' => 'TERKIRIM'])
             ->assertStatus(422);
 
         // Lunasi Pelunasan -> status LUNAS, kini diizinkan TERKIRIM
-        $this->actingAs($admin)->post('/invoice/'.$invLN->id.'/bayar', [
+        $this->actingAs($admin)->post('/invoice/' . $invLN->id . '/bayar', [
             'tanggal' => now()->toDateString(),
             'jumlah' => 200000,
         ]);
 
         $this->actingAs($admin)
-            ->patchJson('/penjualan/'.$penjualan->id.'/status', ['status' => 'TERKIRIM'])
+            ->patchJson('/penjualan/' . $penjualan->id . '/status', ['status' => 'TERKIRIM'])
             ->assertStatus(200);
 
         $penjualan->refresh();
@@ -448,39 +450,22 @@ class SimorinOperationalTest extends TestCase
         $invDP = $penjualan->invoiceDP;
 
         $this->actingAs($admin)
-            ->get('/invoice/'.$invDP->id.'/cetak')
+            ->get('/invoice/' . $invDP->id . '/cetak')
             ->assertStatus(200)
             ->assertSee('PT CAHAYA BINAR BERLIAN')
-            ->assertSee('AHU-0202685.AH.01.30. Tahun 2024')
-            ->assertSee('2104240036065')
+            ->assertDontSee('AHU-0202685.AH.01.30. Tahun 2024')
+            ->assertDontSee('2104240036065')
             ->assertSee('BELUM LUNAS');
 
-        $this->actingAs($admin)->post('/invoice/'.$invDP->id.'/bayar', [
+        $this->actingAs($admin)->post('/invoice/' . $invDP->id . '/bayar', [
             'tanggal' => now()->toDateString(),
             'jumlah' => 200000,
         ]);
 
         $this->actingAs($admin)
-            ->get('/invoice/'.$invDP->id.'/cetak')
+            ->get('/invoice/' . $invDP->id . '/cetak')
             ->assertStatus(200)
             ->assertSee('LUNAS');
-    }
-
-    public function test_def12_penjualan_cetak_renders_atelier_production_sheet(): void
-    {
-        $admin = $this->getAdmin();
-        $pelanggan = Pelanggan::firstOrFail();
-
-        $penjualan = $this->createOrderViaHttp($admin, $pelanggan, 125000, 5, 50);
-
-        $this->actingAs($admin)
-            ->get('/penjualan/'.$penjualan->id.'/cetak')
-            ->assertStatus(200)
-            ->assertSee('Lembar Rincian Pesanan')
-            ->assertSee('PT CAHAYA BINAR BERLIAN')
-            ->assertSee('2104240036065')
-            ->assertSee('Tangerang')
-            ->assertSee('Seragam OKA Toyobo Fodu');
     }
 
     public function test_def13_admin_delete_penjualan_and_pembelian_with_integrity_guards(): void
@@ -494,12 +479,12 @@ class SimorinOperationalTest extends TestCase
         // Owner ditolak (403)
         $orderForOwner = $this->createOrderViaHttp($admin, $pelanggan, 100000, 2, 50);
         $this->actingAs($owner)
-            ->delete('/penjualan/'.$orderForOwner->id)
+            ->delete('/penjualan/' . $orderForOwner->id)
             ->assertStatus(403);
 
         // Pesanan belum ada pembayaran dapat dihapus oleh Admin
         $this->actingAs($admin)
-            ->delete('/penjualan/'.$orderForOwner->id)
+            ->delete('/penjualan/' . $orderForOwner->id)
             ->assertRedirect('/penjualan')
             ->assertSessionHas('success');
 
@@ -508,13 +493,13 @@ class SimorinOperationalTest extends TestCase
         // Pesanan yang sudah ada pembayaran ditolak untuk dihapus
         $paidOrder = $this->createOrderViaHttp($admin, $pelanggan, 100000, 2, 50);
         $invDP = $paidOrder->invoiceDP;
-        $this->actingAs($admin)->post('/invoice/'.$invDP->id.'/bayar', [
+        $this->actingAs($admin)->post('/invoice/' . $invDP->id . '/bayar', [
             'tanggal' => now()->toDateString(),
             'jumlah' => 100000,
         ]);
 
         $this->actingAs($admin)
-            ->delete('/penjualan/'.$paidOrder->id)
+            ->delete('/penjualan/' . $paidOrder->id)
             ->assertRedirect()
             ->assertSessionHas('error');
 
@@ -537,11 +522,11 @@ class SimorinOperationalTest extends TestCase
         $pembelian = Pembelian::where('no_faktur', 'INV-DEL-TEST')->firstOrFail();
 
         $this->actingAs($owner)
-            ->delete('/pembelian/'.$pembelian->id)
+            ->delete('/pembelian/' . $pembelian->id)
             ->assertStatus(403);
 
         $this->actingAs($admin)
-            ->delete('/pembelian/'.$pembelian->id)
+            ->delete('/pembelian/' . $pembelian->id)
             ->assertRedirect('/pembelian')
             ->assertSessionHas('success');
 
@@ -602,14 +587,14 @@ class SimorinOperationalTest extends TestCase
 
         // UI wajib mengunci tombol Pelunasan saat DP belum lunas
         $this->actingAs($admin)
-            ->get('/penjualan/'.$penjualan->id)
+            ->get('/penjualan/' . $penjualan->id)
             ->assertStatus(200)
             ->assertSee('id="btn-bayar-ln-locked"', false)
             ->assertDontSee('id="btn-bayar-ln"', false);
 
         // Backend wajib menolak bayar Tahap 2 saat DP belum bayar sama sekali
         $this->actingAs($admin)
-            ->post('/invoice/'.$invLN->id.'/bayar', [
+            ->post('/invoice/' . $invLN->id . '/bayar', [
                 'tanggal' => now()->toDateString(),
                 'jumlah' => 280000,
             ])
@@ -617,7 +602,7 @@ class SimorinOperationalTest extends TestCase
             ->assertSessionHas('error');
 
         $this->actingAs($admin)
-            ->postJson('/invoice/'.$invLN->id.'/bayar', [
+            ->postJson('/invoice/' . $invLN->id . '/bayar', [
                 'tanggal' => now()->toDateString(),
                 'jumlah' => 280000,
             ])
@@ -629,14 +614,14 @@ class SimorinOperationalTest extends TestCase
 
         // Bayar DP sebagian (Rp 100.000 dari Rp 280.000) -> Tahap 2 tetap wajib ditolak
         $this->actingAs($admin)
-            ->post('/invoice/'.$invDP->id.'/bayar', [
+            ->post('/invoice/' . $invDP->id . '/bayar', [
                 'tanggal' => now()->toDateString(),
                 'jumlah' => 100000,
             ])
             ->assertSessionHas('success');
 
         $this->actingAs($admin)
-            ->post('/invoice/'.$invLN->id.'/bayar', [
+            ->post('/invoice/' . $invLN->id . '/bayar', [
                 'tanggal' => now()->toDateString(),
                 'jumlah' => 280000,
             ])
@@ -644,21 +629,21 @@ class SimorinOperationalTest extends TestCase
 
         // Lunasi sisa DP (Rp 180.000) -> status jadi DP_LUNAS dan tombol Tahap 2 terbuka
         $this->actingAs($admin)
-            ->post('/invoice/'.$invDP->id.'/bayar', [
+            ->post('/invoice/' . $invDP->id . '/bayar', [
                 'tanggal' => now()->toDateString(),
                 'jumlah' => 180000,
             ])
             ->assertSessionHas('success');
 
         $this->actingAs($admin)
-            ->get('/penjualan/'.$penjualan->id)
+            ->get('/penjualan/' . $penjualan->id)
             ->assertStatus(200)
             ->assertSee('id="btn-bayar-ln"', false)
             ->assertDontSee('id="btn-bayar-ln-locked"', false);
 
         // Kini pembayaran Tahap 2 berhasil dan pesanan resmi LUNAS
         $this->actingAs($admin)
-            ->post('/invoice/'.$invLN->id.'/bayar', [
+            ->post('/invoice/' . $invLN->id . '/bayar', [
                 'tanggal' => now()->toDateString(),
                 'jumlah' => 280000,
             ])
@@ -679,24 +664,24 @@ class SimorinOperationalTest extends TestCase
         $this->actingAs($admin)
             ->get('/dashboard')
             ->assertStatus(200)
-            ->assertDontSee('href="'.route('akun.index').'"', false);
+            ->assertDontSee('href="' . route('akun.index') . '"', false);
 
         $this->actingAs($admin)->get('/akun')->assertStatus(403);
         $this->actingAs($admin)->get('/akun/create')->assertStatus(403);
-        $this->actingAs($admin)->get('/akun/'.$owner->id.'/edit')->assertStatus(403);
+        $this->actingAs($admin)->get('/akun/' . $owner->id . '/edit')->assertStatus(403);
         $this->actingAs($admin)->post('/akun', [
             'name' => 'Unauthorized',
-            'username' => 'unauth_'.uniqid(),
+            'username' => 'unauth_' . uniqid(),
             'password' => 'secret123',
             'password_confirmation' => 'secret123',
             'role' => 'admin',
         ])->assertStatus(403);
-        $this->actingAs($admin)->put('/akun/'.$owner->id, [
+        $this->actingAs($admin)->put('/akun/' . $owner->id, [
             'name' => 'Hacked Owner',
             'username' => $owner->username,
             'role' => 'admin',
         ])->assertStatus(403);
-        $this->actingAs($admin)->delete('/akun/'.$owner->id)->assertStatus(403);
+        $this->actingAs($admin)->delete('/akun/' . $owner->id)->assertStatus(403);
 
         // Owner melihat menu Akun dan dapat membuat, mengubah, serta menghapus akun Admin
         $this->actingAs($owner)
@@ -704,7 +689,7 @@ class SimorinOperationalTest extends TestCase
             ->assertStatus(200)
             ->assertSee(route('akun.index'), false);
 
-        $newUsername = 'admin_baru_'.uniqid();
+        $newUsername = 'admin_baru_' . uniqid();
         $this->actingAs($owner)
             ->post('/akun', [
                 'name' => 'Admin Baru Kelolaan Owner',
@@ -719,7 +704,7 @@ class SimorinOperationalTest extends TestCase
         $createdAdmin = User::where('username', $newUsername)->firstOrFail();
 
         $this->actingAs($owner)
-            ->put('/akun/'.$createdAdmin->id, [
+            ->put('/akun/' . $createdAdmin->id, [
                 'name' => 'Admin Diubah Owner',
                 'username' => $newUsername,
                 'role' => 'admin',
@@ -734,7 +719,7 @@ class SimorinOperationalTest extends TestCase
 
         // Owner tidak dapat menurunkan role dirinya sendiri menjadi admin
         $this->actingAs($owner)
-            ->put('/akun/'.$owner->id, [
+            ->put('/akun/' . $owner->id, [
                 'name' => $owner->name,
                 'username' => $owner->username,
                 'role' => 'admin',
@@ -746,7 +731,7 @@ class SimorinOperationalTest extends TestCase
 
         // Owner dapat menghapus akun Admin baru yang belum bertransaksi
         $this->actingAs($owner)
-            ->delete('/akun/'.$createdAdmin->id)
+            ->delete('/akun/' . $createdAdmin->id)
             ->assertRedirect('/akun')
             ->assertSessionHas('success');
 
