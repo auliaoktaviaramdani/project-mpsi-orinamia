@@ -7,6 +7,7 @@ use App\Models\DetailPenjualan;
 use App\Models\Invoice;
 use App\Models\Pelanggan;
 use App\Models\Penjualan;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -16,21 +17,47 @@ class PenjualanController extends Controller
     use HasAutoNumber;
 
     /**
-     * Daftar penjualan (Meja Kerja 60/40)
+     * Daftar penjualan (Meja Kerja 60/40 dengan pencarian & filter status)
      */
     public function index(Request $request)
     {
-        $status = $request->get('status', 'ALL');
+        $status = (string) $request->get('status', 'ALL');
+        $search = trim((string) $request->get('q', ''));
 
-        $penjualans = Penjualan::with(['pelanggan', 'user', 'invoices'])
-            ->byStatus($status)
+        $query = Penjualan::with(['pelanggan', 'user', 'details', 'invoices.pembayarans'])
+            ->byStatus($status);
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('no_jual', 'like', "%{$search}%")
+                    ->orWhereHas('pelanggan', function ($pq) use ($search) {
+                        $pq->where('nama', 'like', "%{$search}%")
+                            ->orWhere('no_pelanggan', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        $penjualans = $query
             ->orderByDesc('tgl_jual')
+            ->orderByDesc('id')
             ->paginate(25)
             ->withQueryString();
 
         $pelanggans = Pelanggan::where('is_active', true)->orderBy('nama')->get();
 
-        return view('penjualan.index', compact('penjualans', 'pelanggans', 'status'));
+        $rawCounts = Penjualan::select('status', DB::raw('COUNT(*) as total'))
+            ->groupBy('status')
+            ->pluck('total', 'status');
+
+        $statusCounts = [
+            'ALL' => (int) $rawCounts->sum(),
+            'BELUM_BAYAR' => (int) ($rawCounts['BELUM_BAYAR'] ?? 0),
+            'DP_LUNAS' => (int) ($rawCounts['DP_LUNAS'] ?? 0),
+            'LUNAS' => (int) ($rawCounts['LUNAS'] ?? 0),
+            'TERKIRIM' => (int) ($rawCounts['TERKIRIM'] ?? 0),
+        ];
+
+        return view('penjualan.index', compact('penjualans', 'pelanggans', 'status', 'search', 'statusCounts'));
     }
 
     /**
@@ -41,6 +68,16 @@ class PenjualanController extends Controller
         $penjualan->load(['pelanggan', 'user', 'details', 'invoices.pembayarans']);
 
         return view('penjualan.show', compact('penjualan'));
+    }
+
+    /**
+     * Cetak Lembar Rincian Pesanan untuk tim potong & jahit produksi atelier (FR-INV-02 / DEF-12)
+     */
+    public function cetak(Penjualan $penjualan)
+    {
+        $penjualan->load(['pelanggan', 'user', 'details', 'invoices.pembayarans']);
+
+        return view('penjualan.cetak', compact('penjualan'));
     }
 
     /**
@@ -75,7 +112,6 @@ class PenjualanController extends Controller
         ]);
 
         DB::transaction(function () use ($validated) {
-            // Hitung total
             $total = 0;
             foreach ($validated['items'] as $item) {
                 $total += (float) $item['qty'] * (float) $item['harga_satuan'];
@@ -95,7 +131,6 @@ class PenjualanController extends Controller
                 'status' => 'BELUM_BAYAR',
             ]);
 
-            // Detail item
             foreach ($validated['items'] as $item) {
                 $subtotal = (float) $item['qty'] * (float) $item['harga_satuan'];
                 DetailPenjualan::create([
@@ -108,10 +143,9 @@ class PenjualanController extends Controller
                 ]);
             }
 
-            // Invoice DP
             $dpPersen = (float) $validated['dp_persen'];
             $dpJumlah = round($total * ($dpPersen / 100), 2);
-            $lnJumlah = $total - $dpJumlah;
+            $lnJumlah = round($total - $dpJumlah, 2);
 
             $noDP = Penjualan::nextNoInvoiceDP($period);
             Invoice::create([
@@ -123,7 +157,6 @@ class PenjualanController extends Controller
                 'status' => 'BELUM_BAYAR',
             ]);
 
-            // Invoice Pelunasan
             $noLN = Penjualan::nextNoInvoicePelunasan($period);
             Invoice::create([
                 'penjualan_id' => $penjualan->id,
@@ -131,7 +164,7 @@ class PenjualanController extends Controller
                 'nomor' => $noLN,
                 'jumlah' => $lnJumlah,
                 'jatuh_tempo' => $validated['ln_jatuh_tempo'],
-                'status' => 'BELUM_BAYAR',
+                'status' => $lnJumlah <= 0 ? 'LUNAS' : 'BELUM_BAYAR',
             ]);
         });
 
@@ -140,16 +173,94 @@ class PenjualanController extends Controller
     }
 
     /**
-     * Tandai pesanan sebagai TERKIRIM (hanya jika LUNAS)
+     * Tandai pesanan sebagai TERKIRIM dengan guard ketat BR-04 (DEF-10)
      */
-    public function tandaiTerkirim(Penjualan $penjualan)
+    public function tandaiTerkirim(Request $request, Penjualan $penjualan)
     {
-        if ($penjualan->status !== 'LUNAS') {
-            return back()->with('error', 'Pesanan hanya bisa ditandai Terkirim jika status sudah LUNAS.');
+        return $this->guardAndMarkTerkirim($request, $penjualan);
+    }
+
+    /**
+     * Update status pesanan dengan guard ketat BR-04 (DEF-10)
+     */
+    public function updateStatus(Request $request, Penjualan $penjualan)
+    {
+        $validated = $request->validate([
+            'status' => ['required', 'in:TERKIRIM'],
+        ]);
+
+        if ($validated['status'] === 'TERKIRIM') {
+            return $this->guardAndMarkTerkirim($request, $penjualan);
+        }
+
+        return back()->with('error', 'Perubahan status tidak diizinkan secara manual.');
+    }
+
+    /**
+     * Guard BR-04: Status TERKIRIM hanya diizinkan bila seluruh invoice LUNAS dan sisa piutang Rp 0.
+     */
+    private function guardAndMarkTerkirim(Request $request, Penjualan $penjualan)
+    {
+        $penjualan->load('invoices.pembayarans');
+
+        $allInvoicesPaid = $penjualan->invoices->isNotEmpty()
+            && $penjualan->invoices->every(fn (Invoice $inv) => $inv->status === 'LUNAS' && $inv->sisaTagihan() <= 0);
+
+        $isFullyPaid = $penjualan->status === 'LUNAS'
+            && (float) $penjualan->balance_due <= 0
+            && $allInvoicesPaid;
+
+        if (! $isFullyPaid) {
+            $message = 'Pesanan tidak dapat ditandai TERKIRIM karena pembayaran belum lunas sepenuhnya (status saat ini: '.$penjualan->status_label.').';
+
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 422);
+            }
+
+            return back()->with('error', $message);
         }
 
         $penjualan->update(['status' => 'TERKIRIM']);
 
-        return back()->with('success', 'Status pesanan diperbarui menjadi TERKIRIM.');
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'Status pesanan diperbarui menjadi TERKIRIM.']);
+        }
+
+        return back()
+            ->with('success', 'Status pesanan diperbarui menjadi TERKIRIM.')
+            ->with('celebration', [
+                'type' => 'terkirim',
+                'title' => 'Pesanan Ditandai Terkirim',
+                'subtitle' => $penjualan->no_jual.' telah diserahkan ke pelanggan.',
+                'amount' => 'TERKIRIM',
+            ]);
+    }
+
+    /**
+     * Hapus transaksi penjualan khusus Admin dengan proteksi integritas data (DEF-13)
+     */
+    public function destroy(Penjualan $penjualan)
+    {
+        $penjualan->load('invoices.pembayarans');
+
+        $hasPayments = (float) $penjualan->paid > 0
+            || $penjualan->invoices->contains(fn (Invoice $inv) => $inv->pembayarans->isNotEmpty());
+
+        if ($penjualan->status === 'TERKIRIM' || $hasPayments) {
+            return back()->with('error', 'Pesanan tidak dapat dihapus karena sudah memiliki pembayaran tercatat atau berstatus Terkirim.');
+        }
+
+        try {
+            DB::transaction(function () use ($penjualan) {
+                $penjualan->details()->delete();
+                $penjualan->invoices()->delete();
+                $penjualan->delete();
+            });
+        } catch (QueryException) {
+            return back()->with('error', 'Pesanan tidak dapat dihapus karena masih terikat dengan data transaksi lain.');
+        }
+
+        return redirect()->route('penjualan.index')
+            ->with('success', 'Transaksi pesanan '.$penjualan->no_jual.' berhasil dihapus.');
     }
 }

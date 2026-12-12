@@ -1,118 +1,205 @@
-# SIMORIN - Sistem Informasi Manajemen Orinamia
+# SIMORIN (Sistem Informasi Manajemen Orinamia)
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Entity-PT%20Cahaya%20Binar%20Berlian-6E387A?style=for-the-badge" alt="PT Cahaya Binar Berlian">
-  <img src="https://img.shields.io/badge/Brand-ORINAMIA%20Daily%20Wear-E074D8?style=for-the-badge" alt="Orinamia Daily Wear">
-  <img src="https://img.shields.io/badge/Framework-Laravel%2012-FF2D20?style=for-the-badge&logo=laravel" alt="Laravel 12">
-  <img src="https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=for-the-badge&logo=php" alt="PHP 8.2+">
-  <img src="https://img.shields.io/badge/Database-MySQL-4479A1?style=for-the-badge&logo=mysql" alt="MySQL">
-  <img src="https://img.shields.io/badge/Tests-Passed%20(100%25)-success?style=for-the-badge" alt="Tests Passed">
+  <img src="https://img.shields.io/badge/Entitas-PT%20Cahaya%20Binar%20Berlian-6E387A?style=for-the-badge" alt="PT Cahaya Binar Berlian">
+  <img src="https://img.shields.io/badge/Brand-ORINAMIA%20Daily%20Wear-8E4B9E?style=for-the-badge" alt="Orinamia Daily Wear">
+  <img src="https://img.shields.io/badge/Laravel-13.x-FF2D20?style=for-the-badge&logo=laravel&logoColor=white" alt="Laravel 13">
+  <img src="https://img.shields.io/badge/PHP-8.3%2B-777BB4?style=for-the-badge&logo=php&logoColor=white" alt="PHP 8.3+">
+  <img src="https://img.shields.io/badge/Database-MySQL%20%2F%20MariaDB-4479A1?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL / MariaDB">
+  <img src="https://img.shields.io/badge/PHPUnit-20%20Passed%20(185%20Assertions)-1E7E4E?style=for-the-badge" alt="PHPUnit Passed">
 </p>
 
-**SIMORIN** adalah sistem informasi manajemen operasional terpadu yang dikembangkan khusus untuk unit usaha konveksi pakaian seragam, baju medis OKA, dan pakaian kerja berbadan hukum resmi **PT CAHAYA BINAR BERLIAN** (merk dagang **ORINAMIA Daily Wear & Konveksi**).
+SIMORIN adalah aplikasi web manajemen operasional konveksi berbasis **Make-to-Order (MTO)** milik **PT Cahaya Binar Berlian** (**ORINAMIA Daily Wear & Konveksi**). Aplikasi ini menangani profil perusahaan publik, pencatatan pesanan seragam custom, penagihan dua termin (Uang Muka / DP dan Pelunasan), pengadaan bahan baku dengan snapshot harga riil, serta laporan penjualan, pembelian, dan piutang siap cetak.
+
+Dokumen spesifikasi kebutuhan lengkap tersedia di [`docs/Dokumen_Spesifikasi_Kebutuhan_Sistem_SIMORIN.docx`](docs/Dokumen_Spesifikasi_Kebutuhan_Sistem_SIMORIN.docx).
 
 ---
 
-## Profil Perusahaan & Legalitas Resmi
+## Daftar Isi
 
-Sesuai dokumen proposal resmi perusahaan, SIMORIN memadukan identitas legal dan standar kemitraan sebagai berikut:
-
-- **Nama Entitas Hukum:** PT CAHAYA BINAR BERLIAN
-- **Merk Dagang:** ORINAMIA Konveksi & Daily Wear
-- **SK Kemenkumham RI:** `AHU-0202685.AH.01.30. Tahun 2024`
-- **Nomor Induk Berusaha (NIB):** `2104240036065`
-- **Tahun Berdiri:** Agustus 2015 (berawal dari inisiatif mandiri tenaga perawat medis)
-- **Rekening Resmi Perusahaan:** Bank Syariah Indonesia (BSI) `7273909413` a/n PT Cahaya Binar Berlian
-- **Alamat Workshop:** Jl Cibodas Raya No 10 D Perum 1, Karawaci, Tangerang, Banten
-- **Atelier Administrasi:** Jl Tongkol Raya No 20C Perum 1, Karawaci, Tangerang
-- **Hotline / WhatsApp Resmi:** `0857 1610 7394`
-
-### Klien & Mitra Terverifikasi
-Perusahaan telah berpengalaman melayani pengadaan seragam instansi terkemuka, antara lain:
-- **Perhotelan & Hospitality:** Novotel Hotels, Omar Hotel, Grand Mirah Hotel
-- **Kesehatan & Rumah Sakit:** RS Sari Asih, RS An-Nisa Tangerang, RSIA Bunda Sejati
-- **Organisasi Profesi & Relawan:** HIPKABI Banten (Himpunan Perawat Kamar Bedah Indonesia), NAKES PRO Volunteer
-- **Institusi Sosial & Filantropi:** BAZNAS (Badan Amil Zakat Nasional), Dompet Dhuafa, Rumah Zakat
-- **Industri Manufaktur:** PT DNP Indonesia
+1. [Profil Perusahaan & Legalitas](#profil-perusahaan--legalitas)
+2. [Tumpukan Teknologi](#tumpukan-teknologi)
+3. [Modul & Fitur Utama](#modul--fitur-utama)
+4. [Aturan Bisnis (Business Rules)](#aturan-bisnis-business-rules)
+5. [Arsitektur Direktori & Skema Database](#arsitektur-direktori--skema-database)
+6. [Hak Akses Pengguna (RBAC)](#hak-akses-pengguna-rbac)
+7. [Panduan Instalasi Lokal](#panduan-instalasi-lokal)
+8. [Akses Aplikasi via Jaringan Lokal (LAN / Wi-Fi)](#akses-aplikasi-via-jaringan-lokal-lan--wi-fi)
+9. [Pengujian & Standar Kode](#pengujian--standar-kode)
+10. [Tim Pengembang & Alur Branch Git](#tim-pengembang--alur-branch-git)
 
 ---
 
-## Filosofi Desain Antarmuka (7 Referensi Desain)
+## Profil Perusahaan & Legalitas
 
-Aplikasi SIMORIN mengusung konsep visual **Soft Editorial Atelier** yang dirancang bebas dari template generik ("AI slop") dan memadukan 7 referensi desain modern:
+| Informasi | Detail Resmi |
+|---|---|
+| **Entitas Hukum** | PT Cahaya Binar Berlian |
+| **Merk Dagang** | ORINAMIA Daily Wear & Konveksi |
+| **SK Kemenkumham RI** | `AHU-0202685.AH.01.30. Tahun 2024` |
+| **NIB** | `2104240036065` |
+| **Tahun Berdiri** | Agustus 2015 |
+| **Rekening Resmi** | Bank Syariah Indonesia (BSI) `7273909413` a/n PT Cahaya Binar Berlian |
+| **Workshop Produksi** | Jl. Cibodas Raya No. 10 D Perum 1, Karawaci, Tangerang, Banten |
+| **Atelier Administrasi** | Jl. Tongkol Raya No. 20C Perum 1, Karawaci, Tangerang |
+| **Hotline / WhatsApp** | `0857 1610 7394` |
 
-1. **[reactbits.dev](https://reactbits.dev/):** Spotlight card cursor physics yang memancarkan ambient halo mengikuti kursor mouse, shiny shimmer text animation (`.shiny-text`), dan rolling counter tickers pada angka ringkasan.
-2. **[animejs.com](https://animejs.com/):** Transisi bertingkat (*staggered entrance*) pada kartu dan panel serta animasi pegas (*elastic bounce*) saat memilih palet 13 warna seragam OKA.
-3. **[21st.dev](https://21st.dev/community/templates):** Tata letak Bento Grid modular berhirarki kuat dan bilah navigasi kaca buram (*frosted glass* `backdrop-filter: blur(14px)`).
-4. **[skiper-ui.com](https://skiper-ui.com/):** Segmented control pill pada filter status, tombol preset persentase DP (`30%`, `50% SOP MOU`, `100%`), dan kalkulator simulasi pemesanan.
-5. **[aura.build](https://www.aura.build/):** Tata cahaya atmosferik (*ambient radial mesh*) ungu-lavender halus di latar belakang untuk mode terang dan gelap.
-6. **[godly.design](https://godly.design/websites/):** Tipografi haute-couture atelier memadukan display serif `Newsreader`, sans-serif `Plus Jakarta Sans`, dan `JetBrains Mono` (`tabular-nums`) untuk nominal angka agar tidak terpotong.
-7. **[motion-primitives.com](https://motion-primitives.com/):** Laci akordeon interaktif untuk rincian spesifikasi teknis kain (Toyobo Fodu medis, American Drill kantor, dan Ripstop Scotlight 3M K3).
-
----
-
-## Modul & Fitur Utama Sistem
-
-### 1. Halaman Depan Publik (`/`)
-- Etalase digital resmi profil PT Cahaya Binar Berlian.
-- Simulasi visual interaktif **13 Palet Warna Seragam Medis OKA** (Toska, Navy, Maroon, Hijau, Hijau Muda, Soft Pink, Pink Fanta, Biru Muda, Biru Benhur, Ungu, Kuning, Orange, dan Putih).
-- Kalkulator estimasi biaya kontrak dan simulasi komitmen pembayaran dua termin secara transparan.
-- Tautan integrasi instan menuju WhatsApp resmi perusahaan dan login sistem.
-
-### 2. Meja Kerja Penjualan (`/penjualan`)
-- Pengelolaan pesanan pakaian custom (*Make-to-Order*).
-- Otomatisasi pembuatan dokumen dua tahap:
-  - **Termin I:** Invoice DP 50% saat penandatanganan PO dan MOU.
-  - **Termin II:** Invoice Pelunasan dengan jangka waktu maksimal 7 hari dari tanggal faktur.
-- Tracking status siklus pesanan: `BELUM_BAYAR`, `DP_LUNAS`, `LUNAS`, dan `TERKIRIM`.
-
-### 3. Pengadaan Bahan Baku (`/pembelian`)
-- Pencatatan transaksi belanja kain, benang, kancing, puring, dan aksesoris ke supplier.
-- Penyimpanan *snapshot harga riil* saat transaksi untuk akurasi kalkulasi HPP.
-
-### 4. Laporan Finansial & Arus Kas (`/laporan`)
-- Monitoring sisa piutang tertunggak pelanggan per periode.
-- Rekapitulasi pengeluaran bahan baku dan arus kas masuk.
-- Fasilitas cetak dokumen laporan resmi siap cetak/PDF.
-
-### 5. Data Master Terpadu (`/master`)
-- Master Pelanggan (Instansi, Perusahaan, Rumah Sakit, Individu).
-- Master Supplier Bahan Baku.
-- Katalog Spesifikasi Bahan Baku tanpa sistem stok mati.
-
-### 6. Keamanan & Hak Akses Berbasis Peran
-- **Admin:** Memiliki wewenang operasional penuh (pencatatan penjualan, penerbitan invoice, pembelian bahan, dan kelola data master).
-- **Owner:** Hak akses pengawasan laporan keuangan, rekap piutang, dan ringkasan eksekutif dashboard.
+**Klien & Mitra Instansi:** Novotel Hotels, Omar Hotel, Grand Mirah Hotel, RS Sari Asih, RS An-Nisa Tangerang, RSIA Bunda Sejati, HIPKABI Banten, NAKES PRO Volunteer, BAZNAS, Dompet Dhuafa, Rumah Zakat, dan PT DNP Indonesia.
 
 ---
 
-## Panduan Instalasi & Menjalankan Aplikasi
+## Tumpukan Teknologi
 
-### 1. Prasyarat Sistem
-- PHP versi 8.2 atau lebih tinggi (ekstensi: `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`)
-- Composer versi 2.x
-- Server MySQL / MariaDB (misal via XAMPP)
+| Lapisan | Teknologi |
+|---|---|
+| **Backend** | PHP `^8.3` (teruji di PHP 8.4), Laravel `^13.17` |
+| **Database** | MySQL / MariaDB (`InnoDB`, `utf8mb4_general_ci`) |
+| **Frontend & UI** | Blade Templates, CSS Design Tokens (Light & Dark Mode WCAG AA), Alpine.js 3 |
+| **Tipografi** | `Newsreader` (Display Serif), `Plus Jakarta Sans` (UI Sans), `JetBrains Mono` (`tabular-nums`) |
+| **Ikon & Animasi** | Phosphor Icons (`@phosphor-icons/web`), GSAP 3 + ScrollTrigger, Anime.js |
+| **Pengujian & Linter** | PHPUnit 12 (`DatabaseTransactions`), Laravel Pint (`^1.27`) |
 
-### 2. Kloning Repository
+---
+
+## Modul & Fitur Utama
+
+### 1. Halaman Publik & Profil Perusahaan (`/`)
+- Menampilkan identitas resmi PT Cahaya Binar Berlian, standar jahitan ISO 4915 (perbandingan komparasi jahitan interaktif), dan katalog karya atelier.
+- Studio warna interaktif untuk **13 palet seragam medis OKA** (Katun Toyobo Fodu 210 GSM).
+- **Kalkulator Estimasi Biaya (`/#kalkulator`)** dengan pilihan jenis kain (*Toyobo Fodu*, *American Drill*, *Ripstop*) serta tombol preset komitmen DP (**30%**, **50%**, **100%**) yang menghitung otomatis Termin I (DP) dan Termin II (Pelunasan).
+- Mode Terang dan Mode Gelap yang tersimpan di `localStorage` (`orinamia-theme`) dan sinkron dengan portal internal.
+
+### 2. Autentikasi & Manajemen Akun (`/login`, `/akun`)
+- Login berbasis `username` dan `password` dengan tombol *show/hide password* (`ph-eye` / `ph-eye-slash`) yang mendukung navigasi keyboard.
+- Manajemen akun pengguna khusus Admin lengkap dengan kolom **Tanggal Pendaftaran**, proteksi penghapusan akun yang sedang login, dan guard *foreign key* agar penghapusan akun yang terikat transaksi tidak pernah memicu error `SQLSTATE[23000]`.
+
+### 3. Dashboard Eksekutif (`/dashboard`)
+- Menampilkan ringkasan omzet penjualan, total piutang berjalan, total pengeluaran bahan baku, jumlah pesanan aktif, dan progres pelunasan kas.
+- Daftar pesanan terbaru dan pengingat invoice jatuh tempo.
+
+### 4. Meja Kerja Penjualan & Pembayaran 2 Termin (`/penjualan`)
+- **Tata letak 60/40 Split View** pada layar desktop: tabel pesanan dengan pencarian (`no_jual` / nama pelanggan), filter status, dan paginasi di sisi kiri; panel pratinjau cepat rincian item dan status 2 invoice di sisi kanan.
+- Form pembuatan pesanan baru (`/penjualan/create`) dilengkapi **modal tambah pelanggan cepat (AJAX)** dan penghitungan otomatis dua invoice:
+  - **Tagihan Tahap 1 (DP):** diterbitkan saat PO / MOU disepakati.
+  - **Tagihan Tahap 2 (Pelunasan):** otomatis terkunci hingga Tahap 1 lunas penuh.
+- Pencatatan pembayaran dengan validasi anti-overpayment (`min:1`, `max:{sisa}`), penguncian baris transaksi (`lockForUpdate`), dan notifikasi konfirmasi pelunasan.
+- **Cetak Invoice Legal (`/invoice/{id}/cetak`):** memuat kop resmi PT Cahaya Binar Berlian (SK Kemenkumham + NIB) dan stempel status dinamis (**LUNAS** / **BELUM LUNAS**).
+- **Cetak Lembar Rincian Produksi Atelier (`/penjualan/{id}/cetak`):** format cetak A4 khusus tim potong dan jahit workshop.
+- **Hapus Transaksi Penjualan (Admin):** dilindungi konfirmasi modal dan guard integritas (menolak penghapusan pesanan yang sudah memiliki pembayaran tercatat atau berstatus `TERKIRIM`).
+
+### 5. Pengadaan Bahan Baku (`/pembelian`)
+- Pencatatan pembelian kain dan aksesoris dari supplier dengan penyimpanan *snapshot* harga riil saat transaksi (`harga_satuan_saat_transaksi`).
+- Mendukung modal tambah cepat **Supplier** dan **Bahan Baku** langsung dari form `/pembelian/create`.
+- Cetak bukti transaksi pembelian dan fitur hapus transaksi khusus Admin.
+
+### 6. Data Master Terpadu (`/master/*`)
+- **Master Pelanggan (`/master/pelanggan`):** kelola data instansi, rumah sakit, perusahaan, dan pelanggan individu.
+- **Master Supplier (`/master/supplier`):** kelola data pemasok kain dan aksesoris.
+- **Master Bahan Baku (`/master/bahan`):** katalog kode, nama bahan, satuan, dan harga referensi tanpa kolom stok mati sesuai model MTO.
+
+### 7. Laporan Keuangan & Piutang (`/laporan`, `/laporan/cetak`)
+- Filter periode tanggal dan jenis laporan: Penjualan, Piutang Pelanggan, dan Pembelian Bahan Baku.
+- Menampilkan nominal **Terbayar Aktual** (`paid`) dan sisa piutang secara akurat.
+- Halaman cetak laporan resmi dengan kota pengesahan **Tangerang** dan tanda tangan pimpinan.
+
+---
+
+## Aturan Bisnis (Business Rules)
+
+| Kode | Aturan | Implementasi Sistem |
+|---|---|---|
+| **BR-01** | Model bisnis *Make-to-Order* | Master bahan baku tidak menyimpan stok gudang; pengadaan dicatat per kebutuhan produksi. |
+| **BR-02** | Penomoran dokumen otomatis | Format otomatis `PJ-YYYYMM-NNN`, `PB-YYYYMM-NNN`, `INV-DP-...`, `INV-LN-...`, `PL-NNN`, `SP-NNN`, `BB-NNN`. |
+| **BR-03** | Penagihan 2 termin berurutan | Setiap pesanan membuat Invoice DP dan Invoice Pelunasan. **Tahap 2 terkunci** di UI maupun backend hingga Tahap 1 lunas penuh (`Rp 0`). |
+| **BR-04** | Guard status pengiriman | Status pesanan hanya dapat diubah ke `TERKIRIM` jika seluruh invoice sudah berstatus `LUNAS`. |
+| **BR-05** | Validasi anti-overpayment | Nominal pembayaran wajib `>= Rp 1` dan `<= sisa tagihan` dengan proteksi konkurensi `DB::transaction` + `lockForUpdate()`. |
+| **BR-06** | Snapshot harga pembelian | Perubahan harga referensi di Master Bahan Baku tidak mengubah riwayat harga transaksi pembelian lama. |
+
+---
+
+## Arsitektur Direktori & Skema Database
+
+### Struktur Direktori Utama
+```text
+orinamia-system/
+├── app/
+│   ├── Http/
+│   │   ├── Controllers/      # Auth, Dashboard, Penjualan, Pembayaran, Invoice, Pembelian, Laporan, Master, Akun
+│   │   └── Middleware/       # RoleMiddleware (admin / owner)
+│   ├── Models/               # 10 model Eloquent + trait HasAutoNumber
+│   ├── Providers/            # AppServiceProvider (Gate::define('admin'))
+│   └── Support/              # Fmt.php (format Rupiah & tanggal Indonesia)
+├── database/
+│   └── sql/orinamia.sql      # Skema tabel lengkap + data awal (seed)
+├── docs/
+│   └── Dokumen_Spesifikasi_Kebutuhan_Sistem_SIMORIN.docx
+├── public/
+│   ├── images/               # Logo resmi Orinamia
+│   ├── favicon.svg           # Favicon vektor browser
+│   ├── favicon.ico           # Favicon multi-resolusi Chrome/Windows
+│   └── apple-touch-icon.png  # Ikon perangkat Apple
+├── resources/views/
+│   ├── welcome.blade.php     # Halaman publik PT Cahaya Binar Berlian
+│   ├── layouts/simorin.blade.php
+│   ├── auth/                 # Halaman login
+│   ├── dashboard.blade.php
+│   ├── penjualan/            # Index (60/40 Split View), Create, Show, Cetak Produksi
+│   ├── invoice/              # Cetak Invoice Legal PT
+│   ├── pembelian/            # Index, Create, Show, Cetak
+│   ├── laporan/              # Index & Cetak Laporan (Tangerang)
+│   └── master/               # Tabs, Pelanggan, Supplier, Bahan Baku, Akun
+├── routes/web.php            # Definisi seluruh route aplikasi
+└── tests/Feature/            # SimorinOperationalTest (20 feature tests)
+```
+
+### Tabel Database (`orinamia`)
+Skema relasional di [`database/sql/orinamia.sql`](database/sql/orinamia.sql) terdiri dari 10 tabel:
+`users`, `pelanggan`, `supplier`, `bahan_baku`, `penjualan`, `detail_penjualan`, `invoice`, `pembayaran`, `pembelian`, dan `detail_beli`.
+
+---
+
+## Hak Akses Pengguna (RBAC)
+
+| Modul / Aksi | Admin (`admin`) | Owner (`owner`) |
+|---|---|---|
+| Dashboard & Monitoring Piutang | Baca | Baca |
+| Lihat Daftar & Detail Penjualan / Pembelian | Ya | Ya |
+| Buat Pesanan, Catat Pembayaran, Tandai Terkirim | Ya | Tidak |
+| Hapus Pesanan / Pembelian (dengan guard) | Ya | Tidak |
+| Cetak Invoice, Lembar Produksi, & Laporan | Ya | Ya |
+| Kelola Data Master (Pelanggan, Supplier, Bahan) | Penuh (CRUD) | Tidak |
+| Kelola Akun Pengguna (`/akun`) | Penuh (CRUD) | Tidak |
+
+### Kredensial Akun Default (Data Awal SQL)
+
+| Role | Username | Password |
+|---|---|---|
+| **Admin** | `admin` | `password` |
+| **Owner** | `owner` | `password` |
+
+---
+
+## Panduan Instalasi Lokal
+
+### 1. Prasyarat
+- PHP `>= 8.3` dengan ekstensi `pdo_mysql`, `mbstring`, `openssl`, `tokenizer`, `xml`, `ctype`, `json`
+- Composer `2.x`
+- MySQL / MariaDB (disarankan menggunakan XAMPP)
+- Git
+
+### 2. Clone Repository & Instal Dependensi
 ```bash
 git clone https://github.com/auliaoktaviaramdani/project-mpsi-orinamia.git
 cd project-mpsi-orinamia
-git checkout dev-mika
-```
-
-### 3. Instalasi Dependensi
-```bash
 composer install
 ```
 
-### 4. Konfigurasi Lingkungan (.env)
-Salin berkas konfigurasi template:
+### 3. Konfigurasi File `.env`
 ```bash
 cp .env.example .env
 php artisan key:generate
 ```
-
-Sesuaikan parameter database di dalam file `.env`:
+Pastikan koneksi database pada `.env` sesuai dengan MySQL lokal Anda:
 ```env
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
@@ -120,48 +207,85 @@ DB_PORT=3306
 DB_DATABASE=orinamia
 DB_USERNAME=root
 DB_PASSWORD=
+
+SESSION_DRIVER=file
+CACHE_STORE=file
+QUEUE_CONNECTION=sync
 ```
 
-### 5. Impor Skema Database
-Impor struktur dan data awal dari berkas SQL yang tersedia:
-- Lokasi berkas: `database/sql/orinamia.sql`
-- Dapat diimpor melalui phpMyAdmin atau terminal:
+### 4. Buat Database & Impor SQL
+1. Jalankan modul **Apache** dan **MySQL** pada XAMPP Control Panel.
+2. Buat database baru bernama `orinamia` melalui phpMyAdmin atau CLI MySQL.
+3. Impor file [`database/sql/orinamia.sql`](database/sql/orinamia.sql):
 ```bash
 mysql -u root -p orinamia < database/sql/orinamia.sql
 ```
 
-### 6. Menjalankan Server Pengembangan
+### 5. Jalankan Aplikasi
 ```bash
 php artisan serve
 ```
-Akses aplikasi melalui browser di: **`http://127.0.0.1:8000`**
+Buka browser dan kunjungi **`http://127.0.0.1:8000`**.
 
 ---
 
-## Kredensial Akun Pengguna Demo
+## Akses Aplikasi via Jaringan Lokal (LAN / Wi-Fi)
 
-| Peran | Username | Password | Hak Akses |
-|---|---|---|---|
-| **Admin** | `admin` | `password` | Akses penuh operasional penjualan, pembelian, master data, dan laporan |
-| **Owner** | `owner` | `password` | Pengawasan dashboard, monitoring piutang, dan rekapitulasi laporan |
+Untuk membuka SIMORIN dari HP atau laptop lain pada jaringan Wi-Fi yang sama:
+
+1. Cek alamat IPv4 komputer server (Windows PowerShell / CMD):
+   ```powershell
+   ipconfig
+   ```
+   Catat nilai **IPv4 Address** pada adapter Wi-Fi (contoh: `192.168.1.15`).
+2. Jalankan Laravel pada seluruh antarmuka jaringan:
+   ```powershell
+   php artisan serve --host=0.0.0.0 --port=8000
+   ```
+3. Izinkan port `8000` pada Windows Defender Firewall (jika belum dibuka), lalu akses dari perangkat lain di browser:
+   ```text
+   http://192.168.1.15:8000
+   ```
 
 ---
 
-## Pengujian Kualitas Kode (Testing & Linting)
+## Pengujian & Standar Kode
 
-Sistem telah dilengkapi rangkaian automated feature test:
+Jalankan rangkaian uji otomatis dan pemeriksaan gaya kode sebelum melakukan commit atau Pull Request:
+
 ```bash
-# Menjalankan seluruh test suite PHPUnit
-php artisan test
+# Jalankan seluruh automated test suite (PHPUnit)
+php vendor/phpunit/phpunit/phpunit --testdox
 
-# Memeriksa dan memformat standar kode dengan Laravel Pint
-vendor/bin/pint
+# Periksa standar format kode PHP (Laravel Pint)
+php vendor/laravel/pint/builds/pint --test
+
+# Bersihkan cache view Blade
+php artisan view:clear
 ```
 
-Hasil pengujian: **6 test / 25 assertions lulus 100%**.
+Status verifikasi terkini: **20 tests, 185 assertions lulus** dan **Laravel Pint passed**.
 
 ---
 
-## Hak Cipta & Kepemilikan
-Seluruh hak cipta dilindungi undang-undang.
-Copyright &copy; 2015 &ndash; 2026 **PT CAHAYA BINAR BERLIAN** &bull; **ORINAMIA Daily Wear & Konveksi**.
+## Tim Pengembang & Alur Branch Git
+
+Pengembangan SIMORIN dilakukan menggunakan strategi *branch per kontributor* sebelum digabungkan melalui Pull Request ke `main`:
+
+| Anggota | Branch Kerja | Fokus Tanggung Jawab |
+|---|---|---|
+| **Mika** | `dev-mika` | Arsitektur inti, halaman publik, layout & motion ERP, urutan pembayaran & guard, dokumentasi, dan pengujian |
+| **Cita** | `dev-cita` | Modul Data Master (Pelanggan, Supplier, Bahan Baku) dan navigasi tab master |
+| **Aul** | `dev-aul` | Modul Pembelian Bahan Baku, Laporan Keuangan & Piutang, serta cetak dokumen laporan |
+| **Syakiroh** | `dev-syakiroh` | Modul Autentikasi, Manajemen Akun Pengguna, Dashboard, serta cetak Invoice & Lembar Produksi |
+
+Aturan kolaborasi:
+1. Lakukan perubahan pada branch masing-masing (`dev-*`), bukan langsung ke `main`.
+2. Gunakan format pesan commit konvensional (`feat(...)`, `fix(...)`, `docs(...)`, `chore(...)`).
+3. Jalankan PHPUnit dan Pint sebelum membuka Pull Request ke `main`.
+
+---
+
+## Lisensi & Kepemilikan
+
+Hak cipta &copy; 2015-2026 **PT Cahaya Binar Berlian** (**ORINAMIA Daily Wear & Konveksi**). Seluruh hak dilindungi.

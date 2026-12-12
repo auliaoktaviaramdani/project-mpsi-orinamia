@@ -6,6 +6,11 @@
   $invoiceDP = $penjualan->invoiceDP;
   $invoiceLN = $penjualan->invoicePelunasan;
 
+  $hasPayments = (float) $penjualan->paid > 0
+      || $penjualan->invoices->contains(fn ($inv) => $inv->pembayarans->isNotEmpty());
+  $canDelete = $penjualan->status !== 'TERKIRIM' && ! $hasPayments;
+  $dpSudahLunas = ! $invoiceDP || ($invoiceDP->status === 'LUNAS' && round($invoiceDP->sisaTagihan(), 2) <= 0);
+
   $badgeClass = match($penjualan->status) {
     'BELUM_BAYAR' => 'badge-belum',
     'DP_LUNAS'   => 'badge-dp',
@@ -13,18 +18,16 @@
     'TERKIRIM'   => 'badge-kirim',
     default      => 'badge-belum',
   };
-  $badgeLabel = match($penjualan->status) {
-    'BELUM_BAYAR' => 'Belum Bayar',
-    'DP_LUNAS'   => 'DP Lunas',
-    'LUNAS'      => 'Lunas',
-    'TERKIRIM'   => 'Terkirim',
-    default      => $penjualan->status,
-  };
+  $badgeLabel = $penjualan->status_label;
 @endphp
 
 @section('content')
 <div x-data="{
   showPayModal: false,
+  showTerkirimModal: false,
+  showDeleteModal: false,
+  showLockInfo: false,
+  isSubmittingPay: false,
   payType: '',
   payInvoiceId: null,
   payMax: 0,
@@ -33,26 +36,91 @@
   payJumlah: 0,
   openPay(type, invoiceId, max, route) {
     this.payType = type; this.payInvoiceId = invoiceId;
-    this.payMax = max; this.payRoute = route;
-    this.payJumlah = max; this.showPayModal = true;
+    this.payMax = Number(max); this.payRoute = route;
+    this.payJumlah = Number(max); this.showPayModal = true;
     this.$nextTick(() => document.getElementById('pay-jumlah')?.focus());
   }
 }">
 
-<div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
-  <a href="{{ route('penjualan.index') }}" class="btn-outline" style="min-height:36px;padding:4px 12px;font-size:0.8rem;">
-    &larr; Daftar Pesanan
-  </a>
-  <div style="flex:1;">
-    <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;">
-      <h1 class="font-num" style="font-size:1.5rem;font-weight:700;">{{ $penjualan->no_jual }}</h1>
-      <span class="{{ $badgeClass }}" style="padding:4px 12px;border-radius:6px;font-size:0.75rem;font-weight:700;">{{ $badgeLabel }}</span>
+<!-- Header -->
+<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:20px;flex-wrap:wrap;">
+  <div style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+    <a href="{{ route('penjualan.index') }}" class="btn-outline" style="min-height:40px;padding:6px 12px;font-size:0.8rem;">
+      <i class="ph ph-arrow-left" aria-hidden="true"></i>
+      Daftar Pesanan
+    </a>
+    <div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <h1 class="font-num" style="font-size:1.5rem;font-weight:700;">{{ $penjualan->no_jual }}</h1>
+        <span id="order-status-badge" class="{{ $badgeClass }}" style="padding:4px 12px;border-radius:6px;font-size:0.75rem;font-weight:700;">{{ $badgeLabel }}</span>
+      </div>
+      <p style="font-size:0.8125rem;color:var(--muted);margin-top:4px;">
+        <strong style="color:var(--text);">{{ $penjualan->pelanggan->nama }}</strong> ({{ $penjualan->pelanggan->no_pelanggan }})
+        &bull; {{ Fmt::tgl($penjualan->tgl_jual) }}
+        &bull; Pencatat: {{ $penjualan->user->name }}
+      </p>
     </div>
-    <p style="font-size:0.8125rem;color:var(--muted);margin-top:4px;">
-      {{ $penjualan->pelanggan->nama }} ({{ $penjualan->pelanggan->no_pelanggan }})
-      &bull; {{ Fmt::tgl($penjualan->tgl_jual) }}
-      &bull; Pencatat: {{ $penjualan->user->name }}
-    </p>
+  </div>
+
+  <!-- Action Toolbar (DEF-12 Cetak Lembar Produksi + DEF-13 Hapus Pesanan) -->
+  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+    <a href="{{ route('penjualan.cetak', $penjualan) }}" target="_blank" class="btn-outline" id="btn-cetak-produksi">
+      <i class="ph ph-printer" aria-hidden="true"></i>
+      Cetak Lembar Produksi
+    </a>
+    @can('admin')
+      @if($canDelete)
+      <button type="button" class="btn-danger" id="btn-hapus-pesanan" @click="showDeleteModal = true">
+        <i class="ph ph-trash" aria-hidden="true"></i>
+        Hapus Pesanan
+      </button>
+      @else
+      <div style="position:relative;" @click.outside="showLockInfo = false" @keydown.escape.window="showLockInfo = false">
+        <button type="button" class="btn-outline" id="btn-hapus-pesanan"
+                @click="showLockInfo = !showLockInfo"
+                :aria-expanded="showLockInfo ? 'true' : 'false'"
+                style="color:var(--muted);border-color:var(--border-strong);background:var(--tint);">
+          <i class="ph ph-lock-simple" aria-hidden="true"></i>
+          Hapus Terkunci
+          <i class="ph ph-info" style="font-size:0.9rem;color:var(--accent);" aria-hidden="true"></i>
+        </button>
+
+        <div x-show="showLockInfo" x-cloak
+             x-transition:enter="transition ease-out duration-150"
+             x-transition:enter-start="opacity-0 scale-95"
+             x-transition:enter-end="opacity-100 scale-100"
+             x-transition:leave="transition ease-in duration-100"
+             x-transition:leave-start="opacity-100 scale-100"
+             x-transition:leave-end="opacity-0 scale-95"
+             role="dialog"
+             aria-label="Alasan penghapusan pesanan dikunci"
+             style="position:absolute;top:calc(100% + 8px);right:0;z-index:50;width:min(340px, 88vw);padding:16px 18px;border-radius:10px;background:var(--card);border:1px solid var(--border-strong);box-shadow:var(--shadow-md);transform-origin:top right;">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:8px;">
+            <div style="display:flex;align-items:center;gap:8px;font-size:0.8125rem;font-weight:700;color:var(--text);">
+              <i class="ph-duotone ph-shield-check" style="font-size:1.15rem;color:var(--accent);" aria-hidden="true"></i>
+              <span>Proteksi Integritas Keuangan</span>
+            </div>
+            <button type="button" @click="showLockInfo = false" aria-label="Tutup informasi"
+                    style="background:none;border:none;color:var(--muted);cursor:pointer;padding:2px;">
+              <i class="ph ph-x" aria-hidden="true"></i>
+            </button>
+          </div>
+          <p style="font-size:0.78rem;color:var(--muted);line-height:1.6;">
+            Pesanan <strong class="font-num" style="color:var(--text);">{{ $penjualan->no_jual }}</strong> tidak dapat dihapus karena
+            @if($penjualan->status === 'TERKIRIM')
+              sudah berstatus <strong style="color:var(--text);">Terkirim</strong>
+            @else
+              sudah memiliki pembayaran tercatat sebesar <strong class="font-num" style="color:var(--success);">{{ Fmt::rp($penjualan->paid) }}</strong>
+            @endif
+            . Aturan ini mencegah hilangnya jejak audit dan selisih pada Laporan Penjualan.
+          </p>
+          <p style="font-size:0.74rem;color:var(--muted);margin-top:8px;padding-top:8px;border-top:1px dashed var(--border);">
+            Hanya pesanan berstatus <strong>Belum Bayar</strong> (Terbayar Rp 0) yang dapat dihapus oleh Admin.
+          </p>
+        </div>
+      </div>
+      @endif
+    @endcan
   </div>
 </div>
 
@@ -61,11 +129,14 @@
   <!-- Detail Item -->
   <div class="panel">
     <div style="padding:16px 20px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
-      <h2 style="font-weight:700;font-size:0.9375rem;">Item Pakaian Dipesan</h2>
-      <span style="font-size:0.8rem;color:var(--muted);">{{ $penjualan->details->count() }} item</span>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <i class="ph-duotone ph-t-shirt" style="font-size:1.15rem;color:var(--accent);" aria-hidden="true"></i>
+        <h2 style="font-weight:700;font-size:0.9375rem;">Item Pakaian Dipesan</h2>
+      </div>
+      <span class="font-num" style="font-size:0.78rem;color:var(--muted);">{{ $penjualan->details->count() }} item</span>
     </div>
     <div style="overflow-x:auto;">
-      <table class="tbl" style="width:100%;border-collapse:collapse;">
+      <table class="tbl">
         <thead>
           <tr>
             <th>Nama Item</th>
@@ -82,7 +153,7 @@
             <td style="color:var(--muted);">{{ $d->ukuran ?: '-' }}</td>
             <td class="font-num" style="text-align:right;">{{ number_format($d->qty, 0, ',', '.') }}</td>
             <td class="font-num" style="text-align:right;">{{ Fmt::rp($d->harga_satuan) }}</td>
-            <td class="font-num" style="text-align:right;font-weight:600;">{{ Fmt::rp($d->subtotal) }}</td>
+            <td class="font-num" style="text-align:right;font-weight:700;">{{ Fmt::rp($d->subtotal) }}</td>
           </tr>
           @empty
           <tr><td colspan="5" style="text-align:center;padding:24px;color:var(--muted);">Tidak ada item</td></tr>
@@ -91,31 +162,31 @@
       </table>
     </div>
     <div style="padding:16px 20px;background:var(--tint);border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
-      <span style="font-size:0.8rem;color:var(--muted);">Total Nilai Pesanan</span>
-      <span class="font-num" style="font-size:1.25rem;font-weight:700;">{{ Fmt::rp($penjualan->total) }}</span>
+      <span style="font-size:0.8375rem;color:var(--muted);">Total Nilai Pesanan</span>
+      <span class="font-num" style="font-size:1.25rem;font-weight:700;color:var(--text);">{{ Fmt::rp($penjualan->total) }}</span>
     </div>
   </div>
 
   <!-- Ringkasan -->
-  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
-    <div class="panel" style="padding:16px;">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:14px;">
+    <div class="panel" style="padding:16px 20px;">
       <div style="font-size:0.75rem;color:var(--muted);font-weight:600;margin-bottom:6px;">Total Pesanan</div>
-      <div class="font-num" style="font-size:1.125rem;font-weight:700;">{{ Fmt::rp($penjualan->total) }}</div>
+      <div class="font-num" style="font-size:1.2rem;font-weight:700;color:var(--text);">{{ Fmt::rp($penjualan->total) }}</div>
     </div>
-    <div class="panel" style="padding:16px;">
+    <div class="panel" id="order-paid-card" style="padding:16px 20px;">
       <div style="font-size:0.75rem;color:var(--muted);font-weight:600;margin-bottom:6px;">Sudah Terbayar</div>
-      <div class="font-num" style="font-size:1.125rem;font-weight:700;color:#064E3B;">{{ Fmt::rp($penjualan->paid) }}</div>
+      <div class="font-num" style="font-size:1.2rem;font-weight:700;color:var(--success);">{{ Fmt::rp($penjualan->paid) }}</div>
     </div>
-    <div class="panel" style="padding:16px;">
+    <div class="panel" style="padding:16px 20px;">
       <div style="font-size:0.75rem;color:var(--muted);font-weight:600;margin-bottom:6px;">Sisa Piutang</div>
-      <div class="font-num" style="font-size:1.125rem;font-weight:700;color:{{ $penjualan->balance_due > 0 ? '#7F1D1D' : '#064E3B' }};">
+      <div class="font-num" style="font-size:1.2rem;font-weight:700;color:{{ $penjualan->balance_due > 0 ? 'var(--danger)' : 'var(--success)' }};">
         {{ Fmt::rp($penjualan->balance_due) }}
       </div>
     </div>
   </div>
 
   <!-- 2 Kartu Invoice -->
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(300px, 1fr));gap:16px;">
 
     <!-- Invoice DP -->
     @if($invoiceDP)
@@ -123,10 +194,10 @@
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
         <div>
           <div style="font-size:0.75rem;color:var(--muted);font-weight:600;">Tagihan Tahap 1 - Uang Muka (DP)</div>
-          <div class="font-num" style="font-weight:700;font-size:0.9rem;margin-top:4px;">{{ $invoiceDP->nomor }}</div>
+          <div class="font-num" style="font-weight:700;font-size:0.95rem;margin-top:4px;color:var(--text);">{{ $invoiceDP->nomor }}</div>
         </div>
         <span class="{{ $invoiceDP->status === 'LUNAS' ? 'badge-lunas' : 'badge-belum' }}"
-              style="padding:3px 10px;border-radius:6px;font-size:0.7rem;font-weight:700;white-space:nowrap;">
+              style="padding:3px 10px;border-radius:6px;font-size:0.72rem;font-weight:700;white-space:nowrap;">
           {{ $invoiceDP->status === 'LUNAS' ? 'Lunas' : 'Belum Bayar' }}
         </span>
       </div>
@@ -143,31 +214,33 @@
         @if($invoiceDP->pembayarans->isNotEmpty())
         <div>
           <div style="color:var(--muted);">Sudah Dibayar</div>
-          <strong class="font-num" style="display:block;margin-top:3px;color:#064E3B;">{{ Fmt::rp($invoiceDP->totalPaid()) }}</strong>
+          <strong class="font-num" style="display:block;margin-top:3px;color:var(--success);">{{ Fmt::rp($invoiceDP->totalPaid()) }}</strong>
         </div>
         <div>
-          <div style="color:var(--muted);">Sisa</div>
-          <strong class="font-num" style="display:block;margin-top:3px;color:#7F1D1D;">{{ Fmt::rp($invoiceDP->sisaTagihan()) }}</strong>
+          <div style="color:var(--muted);">Sisa Tagihan</div>
+          <strong class="font-num" style="display:block;margin-top:3px;color:{{ $invoiceDP->sisaTagihan() > 0 ? 'var(--danger)' : 'var(--success)' }};">{{ Fmt::rp($invoiceDP->sisaTagihan()) }}</strong>
         </div>
         @endif
       </div>
 
       @if($invoiceDP->pembayarans->isNotEmpty())
-      <div style="font-size:0.75rem;color:#064E3B;margin-bottom:10px;">
-        Terakhir dibayar: {{ Fmt::tglPendek($invoiceDP->pembayarans->last()->tanggal) }}
-        ({{ Fmt::rp($invoiceDP->pembayarans->last()->jumlah) }})
+      <div style="font-size:0.75rem;color:var(--success);margin-bottom:12px;display:flex;align-items:center;gap:6px;">
+        <i class="ph ph-check-circle" aria-hidden="true"></i>
+        <span>Terakhir dibayar: {{ Fmt::tglPendek($invoiceDP->pembayarans->last()->tanggal) }} ({{ Fmt::rp($invoiceDP->pembayarans->last()->jumlah) }})</span>
       </div>
       @endif
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         @if(auth()->user()->role === 'admin' && $invoiceDP->status !== 'LUNAS')
-        <button type="button" class="btn-primary" style="font-size:0.75rem;min-height:38px;padding:6px 12px;"
-                @click="openPay('DP', {{ $invoiceDP->id }}, {{ $invoiceDP->sisaTagihan() }}, '{{ route('pembayaran.store', $invoiceDP) }}')"
+        <button type="button" class="btn-primary" style="font-size:0.78rem;min-height:40px;padding:6px 14px;"
+                @click="openPay('DP', {{ $invoiceDP->id }}, {{ (float) $invoiceDP->sisaTagihan() }}, '{{ route('pembayaran.store', $invoiceDP) }}')"
                 id="btn-bayar-dp">
+          <i class="ph ph-wallet" aria-hidden="true"></i>
           Catat Bayar DP
         </button>
         @endif
-        <a href="{{ route('invoice.cetak', $invoiceDP) }}" class="btn-outline" style="font-size:0.75rem;min-height:38px;padding:6px 12px;" target="_blank">
+        <a href="{{ route('invoice.cetak', $invoiceDP) }}" class="btn-outline" style="font-size:0.78rem;min-height:40px;padding:6px 14px;" target="_blank">
+          <i class="ph ph-printer" aria-hidden="true"></i>
           Cetak Invoice DP
         </a>
       </div>
@@ -184,10 +257,10 @@
       <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:12px;">
         <div>
           <div style="font-size:0.75rem;color:var(--muted);font-weight:600;">Tagihan Tahap 2 - Pelunasan</div>
-          <div class="font-num" style="font-weight:700;font-size:0.9rem;margin-top:4px;">{{ $invoiceLN->nomor }}</div>
+          <div class="font-num" style="font-weight:700;font-size:0.95rem;margin-top:4px;color:var(--text);">{{ $invoiceLN->nomor }}</div>
         </div>
         <span class="{{ $invoiceLN->status === 'LUNAS' ? 'badge-lunas' : 'badge-belum' }}"
-              style="padding:3px 10px;border-radius:6px;font-size:0.7rem;font-weight:700;white-space:nowrap;">
+              style="padding:3px 10px;border-radius:6px;font-size:0.72rem;font-weight:700;white-space:nowrap;">
           {{ $invoiceLN->status === 'LUNAS' ? 'Lunas' : 'Belum Bayar' }}
         </span>
       </div>
@@ -204,33 +277,53 @@
         @if($invoiceLN->pembayarans->isNotEmpty())
         <div>
           <div style="color:var(--muted);">Sudah Dibayar</div>
-          <strong class="font-num" style="display:block;margin-top:3px;color:#064E3B;">{{ Fmt::rp($invoiceLN->totalPaid()) }}</strong>
+          <strong class="font-num" style="display:block;margin-top:3px;color:var(--success);">{{ Fmt::rp($invoiceLN->totalPaid()) }}</strong>
         </div>
         <div>
-          <div style="color:var(--muted);">Sisa</div>
-          <strong class="font-num" style="display:block;margin-top:3px;color:#7F1D1D;">{{ Fmt::rp($invoiceLN->sisaTagihan()) }}</strong>
+          <div style="color:var(--muted);">Sisa Tagihan</div>
+          <strong class="font-num" style="display:block;margin-top:3px;color:{{ $invoiceLN->sisaTagihan() > 0 ? 'var(--danger)' : 'var(--success)' }};">{{ Fmt::rp($invoiceLN->sisaTagihan()) }}</strong>
         </div>
         @endif
       </div>
 
       @if($invoiceLN->pembayarans->isNotEmpty())
-      <div style="font-size:0.75rem;color:#064E3B;margin-bottom:10px;">
-        Terakhir dibayar: {{ Fmt::tglPendek($invoiceLN->pembayarans->last()->tanggal) }}
-        ({{ Fmt::rp($invoiceLN->pembayarans->last()->jumlah) }})
+      <div style="font-size:0.75rem;color:var(--success);margin-bottom:12px;display:flex;align-items:center;gap:6px;">
+        <i class="ph ph-check-circle" aria-hidden="true"></i>
+        <span>Terakhir dibayar: {{ Fmt::tglPendek($invoiceLN->pembayarans->last()->tanggal) }} ({{ Fmt::rp($invoiceLN->pembayarans->last()->jumlah) }})</span>
       </div>
-      @else
-      <div style="font-size:0.75rem;color:#7F1D1D;margin-bottom:10px;">Menunggu pembayaran pelunasan</div>
+      @endif
+      @if($invoiceLN->status !== 'LUNAS' && ! $dpSudahLunas)
+      <div style="font-size:0.75rem;color:var(--warning);margin-bottom:12px;display:flex;align-items:center;gap:6px;">
+        <i class="ph ph-lock-simple" aria-hidden="true"></i>
+        <span>Menunggu pelunasan Tagihan Tahap 1 (Uang Muka / DP) terlebih dahulu</span>
+      </div>
+      @elseif($invoiceLN->status !== 'LUNAS' && $invoiceLN->pembayarans->isEmpty())
+      <div style="font-size:0.75rem;color:var(--danger);margin-bottom:12px;display:flex;align-items:center;gap:6px;">
+        <i class="ph ph-clock" aria-hidden="true"></i>
+        <span>Menunggu pembayaran pelunasan</span>
+      </div>
       @endif
 
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         @if(auth()->user()->role === 'admin' && $invoiceLN->status !== 'LUNAS')
-        <button type="button" class="btn-primary" style="font-size:0.75rem;min-height:38px;padding:6px 12px;"
-                @click="openPay('PELUNASAN', {{ $invoiceLN->id }}, {{ $invoiceLN->sisaTagihan() }}, '{{ route('pembayaran.store', $invoiceLN) }}')"
-                id="btn-bayar-ln">
-          Catat Pelunasan
-        </button>
+          @if($dpSudahLunas)
+          <button type="button" class="btn-primary" style="font-size:0.78rem;min-height:40px;padding:6px 14px;"
+                  @click="openPay('PELUNASAN', {{ $invoiceLN->id }}, {{ (float) $invoiceLN->sisaTagihan() }}, '{{ route('pembayaran.store', $invoiceLN) }}')"
+                  id="btn-bayar-ln">
+            <i class="ph ph-wallet" aria-hidden="true"></i>
+            Catat Pelunasan
+          </button>
+          @else
+          <button type="button" class="btn-outline" id="btn-bayar-ln-locked" disabled
+                  title="Lunasi Tagihan Tahap 1 (DP) terlebih dahulu sebelum mencatat Pelunasan"
+                  style="font-size:0.78rem;min-height:40px;padding:6px 14px;">
+            <i class="ph ph-lock-simple" aria-hidden="true"></i>
+            Menunggu DP Lunas
+          </button>
+          @endif
         @endif
-        <a href="{{ route('invoice.cetak', $invoiceLN) }}" class="btn-outline" style="font-size:0.75rem;min-height:38px;padding:6px 12px;" target="_blank">
+        <a href="{{ route('invoice.cetak', $invoiceLN) }}" class="btn-outline" style="font-size:0.78rem;min-height:40px;padding:6px 14px;" target="_blank">
+          <i class="ph ph-printer" aria-hidden="true"></i>
           Cetak Invoice Pelunasan
         </a>
       </div>
@@ -243,78 +336,164 @@
 
   </div>
 
-  <!-- Tandai Terkirim -->
-  @if(auth()->user()->role === 'admin')
-  <div class="panel" style="padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-    <div>
-      <div style="font-size:0.875rem;font-weight:700;">Pengiriman Pesanan ke Pelanggan</div>
-      <div style="font-size:0.8rem;color:var(--muted);margin-top:2px;">
-        @if($penjualan->status === 'LUNAS')
-          Semua tagihan telah lunas. Tandai pesanan sebagai terkirim setelah barang dikirim.
-        @elseif($penjualan->status === 'TERKIRIM')
-          Pesanan ini sudah ditandai sebagai terkirim.
-        @else
-          Tombol aktif hanya setelah semua invoice lunas (status: Lunas).
-        @endif
+  <!-- Pengiriman / Tandai Terkirim (BR-04 / DEF-10) -->
+  @can('admin')
+  <div class="panel" style="padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div style="width:42px;height:42px;border-radius:10px;background:var(--tint);color:var(--accent);display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0;">
+        <i class="ph-duotone ph-truck" aria-hidden="true"></i>
+      </div>
+      <div>
+        <div style="font-size:0.875rem;font-weight:700;">Pengiriman Pesanan ke Pelanggan</div>
+        <div style="font-size:0.8rem;color:var(--muted);margin-top:2px;">
+          @if($penjualan->status === 'LUNAS')
+            Seluruh tagihan telah lunas. Tandai pesanan sebagai terkirim setelah barang diserahkan ke pelanggan.
+          @elseif($penjualan->status === 'TERKIRIM')
+            Pesanan ini telah ditandai sebagai terkirim secara permanen.
+          @else
+            Tombol dikunci (BR-04): status hanya dapat diubah menjadi Terkirim setelah seluruh invoice lunas (Rp 0 piutang).
+          @endif
+        </div>
       </div>
     </div>
     @if($penjualan->status === 'LUNAS')
-    <form action="{{ route('penjualan.terkirim', $penjualan) }}" method="POST" style="display:inline;">
-      @csrf
-      @method('PATCH')
-      <button type="submit" class="btn-primary" id="btn-terkirim"
-              onclick="return confirm('Tandai pesanan ini sebagai TERKIRIM?')">
-        Tandai Terkirim
-      </button>
-    </form>
+    <button type="button" class="btn-primary" id="btn-terkirim" @click="showTerkirimModal = true">
+      <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>
+      Tandai Terkirim
+    </button>
     @elseif($penjualan->status === 'TERKIRIM')
-    <span class="badge-kirim" style="padding:6px 16px;border-radius:6px;font-size:0.8rem;font-weight:700;">
+    <span class="badge-kirim" style="padding:6px 14px;border-radius:8px;font-size:0.8rem;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
+      <i class="ph ph-check-circle" aria-hidden="true"></i>
       Sudah Terkirim
     </span>
     @else
-    <button type="button" class="btn-outline" disabled style="opacity:0.5;cursor:not-allowed;">
+    <button type="button" class="btn-outline" id="btn-terkirim-locked" disabled>
+      <i class="ph ph-lock-simple" aria-hidden="true"></i>
       Tandai Terkirim
     </button>
     @endif
   </div>
-  @endif
+  @endcan
 
-</div><!-- end grid -->
+</div>
 
-<!-- Modal Pembayaran -->
-@if(auth()->user()->role === 'admin')
-<div x-show="showPayModal" x-transition class="modal-overlay" style="display:none;"
-     @keydown.escape.window="showPayModal = false" role="dialog" aria-modal="true" aria-label="Catat Pembayaran">
+@can('admin')
+<!-- Modal Pembayaran (DEF-09: step="any" allows both Rp 875.000 and Rp 99 without HTML5 step error) -->
+<div x-show="showPayModal" x-cloak x-transition class="modal-overlay"
+     @click.self="showPayModal = false"
+     @keydown.escape.window="showPayModal = false"
+     role="dialog" aria-modal="true" aria-label="Catat Pembayaran" id="modal-pembayaran">
   <div class="modal-box" @click.stop>
-    <h2 style="font-weight:700;font-size:1.125rem;margin-bottom:4px;">
-      Catat Pembayaran <span x-text="payType === 'DP' ? 'Invoice DP' : 'Invoice Pelunasan'"></span>
-    </h2>
-    <p style="font-size:0.8rem;color:var(--muted);margin-bottom:20px;">
-      Sisa tagihan:
-      <span class="font-num" style="font-weight:700;" x-text="'Rp ' + Math.round(payMax).toLocaleString('id-ID')"></span>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+      <h2 style="font-weight:700;font-size:1.1rem;">
+        Catat Pembayaran <span x-text="payType === 'DP' ? 'Invoice DP' : 'Invoice Pelunasan'"></span>
+      </h2>
+      <button type="button" @click="showPayModal = false" aria-label="Tutup modal pembayaran"
+              style="background:none;border:none;cursor:pointer;color:var(--muted);width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;">
+        <i class="ph ph-x" style="font-size:1.1rem;" aria-hidden="true"></i>
+      </button>
+    </div>
+    <p style="font-size:0.8125rem;color:var(--muted);margin-bottom:20px;">
+      Sisa tagihan aktif:
+      <span class="font-num" style="font-weight:700;color:var(--accent);" x-text="'Rp ' + Math.round(payMax).toLocaleString('id-ID')"></span>
     </p>
 
-    <form :action="payRoute" method="POST">
+    <form :action="payRoute" method="POST" @submit="isSubmittingPay = true">
       @csrf
       <div style="margin-bottom:14px;">
-        <label class="form-label" for="pay-tanggal">Tanggal Pembayaran *</label>
-        <input type="date" id="pay-tanggal" name="tanggal" class="form-input" required x-model="payTanggal" autofocus>
+        <label class="form-label" for="pay-tanggal">Tanggal Pembayaran <span style="color:var(--danger);">*</span></label>
+        <input type="date" id="pay-tanggal" name="tanggal" class="form-input font-num" required x-model="payTanggal">
       </div>
-      <div style="margin-bottom:20px;">
-        <label class="form-label" for="pay-jumlah">Jumlah Dibayar (Rp) *</label>
+      <div style="margin-bottom:18px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;">
+          <label class="form-label" for="pay-jumlah" style="margin-bottom:0;">Jumlah Dibayar (Rp) <span style="color:var(--danger);">*</span></label>
+          <button type="button" @click="payJumlah = payMax"
+                  style="background:var(--tint);color:var(--accent);border:1px solid var(--border);border-radius:6px;padding:3px 9px;font-size:0.7rem;font-weight:700;cursor:pointer;transition:transform 160ms var(--ease-out), border-color 160ms ease;"
+                  x-show="Number(payJumlah) !== payMax">
+            Isi Penuh Sisa
+          </button>
+        </div>
         <input type="number" id="pay-jumlah" name="jumlah" class="form-input font-num"
-               required min="1" :max="payMax" step="100"
+               required min="1" :max="payMax" step="any"
                x-model.number="payJumlah"
                :placeholder="'Maks Rp ' + Math.round(payMax).toLocaleString('id-ID')">
+
+        <!-- Live Settlement Preview Feedback -->
+        <div style="margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--tint);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:0.78rem;transition:background-color 220ms ease, border-color 220ms ease;"
+             :style="Number(payJumlah) >= payMax && Number(payJumlah) <= payMax ? 'background:var(--success-bg);border-color:var(--success-border);color:var(--success);' : (Number(payJumlah) > payMax || Number(payJumlah) < 1 ? 'background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger);' : '')">
+          <span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;">
+            <i :class="Number(payJumlah) === payMax ? 'ph-duotone ph-seal-check' : (Number(payJumlah) > payMax || Number(payJumlah) < 1 ? 'ph ph-warning-circle' : 'ph ph-coins')" style="font-size:1.05rem;" aria-hidden="true"></i>
+            <span x-text="Number(payJumlah) === payMax ? 'Tagihan ini akan langsung LUNAS' : (Number(payJumlah) > payMax ? 'Nominal melebihi sisa tagihan' : (Number(payJumlah) < 1 ? 'Minimal pembayaran Rp 1' : 'Sisa setelah bayar'))"></span>
+          </span>
+          <strong class="font-num" x-show="Number(payJumlah) >= 1 && Number(payJumlah) <= payMax"
+                  x-text="'Rp ' + Math.max(0, Math.round(payMax - (Number(payJumlah) || 0))).toLocaleString('id-ID')"></strong>
+        </div>
       </div>
       <div style="display:flex;justify-content:flex-end;gap:8px;">
-        <button type="button" class="btn-outline" @click="showPayModal = false" id="btn-batal-bayar">Batal</button>
-        <button type="submit" class="btn-primary" id="btn-konfirmasi-bayar">Konfirmasi Pembayaran</button>
+        <button type="button" class="btn-outline" @click="showPayModal = false" id="btn-batal-bayar" :disabled="isSubmittingPay">Batal</button>
+        <button type="submit" class="btn-primary" id="btn-konfirmasi-bayar" :disabled="isSubmittingPay">
+          <i :class="isSubmittingPay ? 'ph ph-spinner-gap spin' : 'ph ph-check'" aria-hidden="true"></i>
+          <span x-text="isSubmittingPay ? 'Menyimpan...' : 'Konfirmasi Pembayaran'"></span>
+        </button>
       </div>
     </form>
   </div>
 </div>
-@endif
 
-</div><!-- end x-data -->
+<!-- Modal Konfirmasi Terkirim -->
+<div x-show="showTerkirimModal" x-cloak x-transition class="modal-overlay"
+     @click.self="showTerkirimModal = false"
+     @keydown.escape.window="showTerkirimModal = false"
+     role="dialog" aria-modal="true" aria-label="Konfirmasi Pengiriman Pesanan">
+  <div class="modal-box" @click.stop style="max-width:420px;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+      <div style="width:40px;height:40px;border-radius:8px;background:var(--info-bg);color:var(--info);display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0;">
+        <i class="ph-duotone ph-truck" aria-hidden="true"></i>
+      </div>
+      <h2 style="font-size:1.05rem;font-weight:700;">Tandai Pesanan Terkirim</h2>
+    </div>
+    <p style="font-size:0.85rem;color:var(--muted);line-height:1.55;margin-bottom:20px;">
+      Konfirmasi bahwa pesanan <strong class="font-num" style="color:var(--text);">{{ $penjualan->no_jual }}</strong> telah diserahkan ke pelanggan. Status <strong style="color:var(--text);">TERKIRIM</strong> bersifat permanen.
+    </p>
+    <form action="{{ route('penjualan.terkirim', $penjualan) }}" method="POST" style="display:flex;justify-content:flex-end;gap:10px;">
+      @csrf
+      @method('PATCH')
+      <button type="button" class="btn-outline" @click="showTerkirimModal = false">Batal</button>
+      <button type="submit" class="btn-primary" id="btn-konfirmasi-terkirim">
+        <i class="ph ph-check" aria-hidden="true"></i>
+        Ya, Tandai Terkirim
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- Modal Konfirmasi Hapus Pesanan (DEF-13) -->
+<div x-show="showDeleteModal" x-cloak x-transition class="modal-overlay"
+     @click.self="showDeleteModal = false"
+     @keydown.escape.window="showDeleteModal = false"
+     role="dialog" aria-modal="true" aria-label="Konfirmasi Hapus Pesanan">
+  <div class="modal-box" @click.stop style="max-width:420px;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+      <div style="width:40px;height:40px;border-radius:8px;background:var(--danger-bg);color:var(--danger);display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0;">
+        <i class="ph-duotone ph-warning" aria-hidden="true"></i>
+      </div>
+      <h2 style="font-size:1.05rem;font-weight:700;">Hapus Transaksi Pesanan</h2>
+    </div>
+    <p style="font-size:0.85rem;color:var(--muted);line-height:1.55;margin-bottom:20px;">
+      Yakin ingin menghapus pesanan <strong class="font-num" style="color:var(--text);">{{ $penjualan->no_jual }}</strong> beserta seluruh rincian item dan invoice yang belum dibayar? Tindakan ini tidak dapat dibatalkan.
+    </p>
+    <form action="{{ route('penjualan.destroy', $penjualan) }}" method="POST" style="display:flex;justify-content:flex-end;gap:10px;">
+      @csrf
+      @method('DELETE')
+      <button type="button" class="btn-outline" @click="showDeleteModal = false">Batal</button>
+      <button type="submit" class="btn-danger" id="btn-konfirmasi-hapus-pesanan">
+        <i class="ph ph-trash" aria-hidden="true"></i>
+        Ya, Hapus Pesanan
+      </button>
+    </form>
+  </div>
+</div>
+@endcan
+
+</div>
 @endsection
