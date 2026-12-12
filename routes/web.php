@@ -63,6 +63,8 @@ Route::middleware('auth')->group(function () {
     Route::middleware('role:admin')->group(function () {
         Route::get('/pembelian/create', [PembelianController::class, 'create'])->name('pembelian.create');
         Route::post('/pembelian', [PembelianController::class, 'store'])->name('pembelian.store');
+        Route::get('/pembelian/{pembelian}/edit', [PembelianController::class, 'edit'])->name('pembelian.edit');
+        Route::put('/pembelian/{pembelian}', [PembelianController::class, 'update'])->name('pembelian.update');
         Route::delete('/pembelian/{pembelian}', [PembelianController::class, 'destroy'])->name('pembelian.destroy');
     });
 
@@ -106,12 +108,8 @@ Route::middleware('auth')->group(function () {
         Route::put('/master/bahan/{bahanBaku}', [BahanBakuController::class, 'update'])->name('master.bahan.update');
         Route::delete('/master/bahan/{bahanBaku}', [BahanBakuController::class, 'destroy'])->name('master.bahan.destroy');
         Route::post('/master/bahan/quick', [BahanBakuController::class, 'quickStore'])->name('master.bahan.quick');
-    });
 
-    // ---------------------------------------------------------------
-    // Manajemen Akun: khusus Owner / Pimpinan (kedudukan di atas Admin)
-    // ---------------------------------------------------------------
-    Route::middleware('role:owner')->group(function () {
+        // Manajemen Akun
         Route::get('/akun', [AkunController::class, 'index'])->name('akun.index');
         Route::get('/akun/create', [AkunController::class, 'create'])->name('akun.create');
         Route::post('/akun', [AkunController::class, 'store'])->name('akun.store');

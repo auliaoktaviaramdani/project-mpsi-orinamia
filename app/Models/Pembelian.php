@@ -11,7 +11,7 @@ class Pembelian extends Model
 
     protected $table = 'pembelian';
 
-    protected $fillable = ['no_beli', 'supplier_id', 'user_id', 'no_faktur', 'tgl_beli', 'total_beli'];
+    protected $fillable = ['no_beli', 'supplier_id', 'user_id', 'no_faktur', 'foto_faktur', 'tgl_beli', 'total_beli'];
 
     protected function casts(): array
     {
@@ -19,6 +19,19 @@ class Pembelian extends Model
             'tgl_beli' => 'date',
             'total_beli' => 'decimal:2',
         ];
+    }
+
+    // -------------------------------------------------------------------------
+    // Accessors
+    // -------------------------------------------------------------------------
+
+    /**
+     * URL publik bukti faktur (null jika belum diunggah).
+     * Memakai asset() agar tetap benar saat diakses via IP LAN.
+     */
+    public function getFotoFakturUrlAttribute(): ?string
+    {
+        return $this->foto_faktur ? asset('storage/'.$this->foto_faktur) : null;
     }
 
     // -------------------------------------------------------------------------

@@ -209,6 +209,7 @@ CREATE TABLE `pembelian` (
   `supplier_id` bigint(20) UNSIGNED NOT NULL,
   `user_id` bigint(20) UNSIGNED NOT NULL,
   `no_faktur` varchar(50) DEFAULT NULL,
+  `foto_faktur` varchar(255) DEFAULT NULL,
   `tgl_beli` date NOT NULL,
   `total_beli` decimal(12,2) NOT NULL DEFAULT 0.00,
   `created_at` timestamp NULL DEFAULT current_timestamp(),
