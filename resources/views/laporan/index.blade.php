@@ -30,9 +30,6 @@
       <h1 class="font-editorial" style="font-size:1.75rem;font-weight:600;color:var(--text);letter-spacing:-0.01em;">
         Laporan Keuangan &amp; Operasional
       </h1>
-      <p style="font-size:0.875rem;color:var(--muted);margin-top:4px;">
-        Rekapitulasi transaksi penjualan busana, pengeluaran bahan baku, dan monitoring piutang aktif.
-      </p>
     </div>
     <div style="display:flex;align-items:center;gap:10px;">
       <a href="{{ route('laporan.show', ['jenis' => $jenis, 'dari' => $dari, 'sampai' => $sampai]) }}"
@@ -56,7 +53,9 @@
           <label class="form-label" for="jenis">Jenis Laporan</label>
           <select id="jenis" name="jenis" class="form-input" style="font-weight:500;">
             <option value="penjualan" {{ $jenis === 'penjualan' ? 'selected' : '' }}>Rekap Penjualan Busana</option>
+            @if(in_array('pembelian', $jenisTersedia))
             <option value="pembelian" {{ $jenis === 'pembelian' ? 'selected' : '' }}>Rekap Pembelian Bahan Baku</option>
+            @endif
             <option value="piutang" {{ $jenis === 'piutang' ? 'selected' : '' }}>Monitoring Piutang Pelanggan</option>
           </select>
         </div>
@@ -252,7 +251,7 @@
                   <td>
                     <span class="font-num" style="color:var(--muted);font-size:0.8125rem;">{{ Fmt::date($row->tgl_beli) }}</span>
                   </td>
-                  <td style="font-weight:600;">{{ $row->supplier->nama_supplier ?? 'Umum' }}</td>
+                  <td style="font-weight:600;">{{ $row->supplier->nama ?? 'Umum' }}</td>
                   <td class="font-num" style="text-align:right;font-weight:700;">{{ Fmt::rupiah($row->total_beli) }}</td>
                   <td style="text-align:center;">
                     <span class="badge-lunas" style="display:inline-block;padding:3px 9px;border-radius:6px;font-size:0.72rem;font-weight:700;">

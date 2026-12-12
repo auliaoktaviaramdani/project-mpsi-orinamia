@@ -8,6 +8,13 @@ use Illuminate\Http\Request;
 
 class LaporanController extends Controller
 {
+    public static function jenisTersedia(?string $role): array
+    {
+        return $role === 'owner'
+            ? ['penjualan', 'pembelian', 'piutang']
+            : ['penjualan', 'piutang'];
+    }
+
     private function getRows(string $jenis, string $dari, string $sampai)
     {
         return match ($jenis) {
@@ -37,17 +44,24 @@ class LaporanController extends Controller
         $today = now()->toDateString();
         $firstOfMonth = now()->startOfMonth()->toDateString();
 
+        $jenisTersedia = self::jenisTersedia(auth()->user()->role);
+
         $jenis = $request->input('jenis', 'penjualan');
         $dari = $request->input('dari', $firstOfMonth);
         $sampai = $request->input('sampai', $today);
 
-        if (! in_array($jenis, ['penjualan', 'pembelian', 'piutang'])) {
+        // Jenis valid tetapi tidak diizinkan untuk role ini -> 403
+        if (in_array($jenis, ['penjualan', 'pembelian', 'piutang']) && ! in_array($jenis, $jenisTersedia)) {
+            abort(403, 'Anda tidak memiliki akses ke jenis laporan ini.');
+        }
+
+        if (! in_array($jenis, $jenisTersedia)) {
             $jenis = 'penjualan';
         }
 
         $rows = $this->getRows($jenis, $dari, $sampai);
 
-        return view('laporan.index', compact('jenis', 'dari', 'sampai', 'rows'));
+        return view('laporan.index', compact('jenis', 'dari', 'sampai', 'rows', 'jenisTersedia'));
     }
 
     public function show(Request $request)
@@ -59,6 +73,11 @@ class LaporanController extends Controller
         ]);
 
         $jenis = $validated['jenis'];
+
+        if (! in_array($jenis, self::jenisTersedia(auth()->user()->role))) {
+            abort(403, 'Anda tidak memiliki akses ke jenis laporan ini.');
+        }
+
         $dari = $validated['dari'];
         $sampai = $validated['sampai'];
 

@@ -10,7 +10,9 @@ use App\Models\Penjualan;
 use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class SimorinOperationalTest extends TestCase
@@ -72,7 +74,6 @@ class SimorinOperationalTest extends TestCase
     public function test_authenticated_admin_can_access_dashboard_and_pages(): void
     {
         $admin = $this->getAdmin();
-        $owner = $this->getOwner();
 
         foreach ([
             '/dashboard',
@@ -87,16 +88,11 @@ class SimorinOperationalTest extends TestCase
             '/master/supplier/create',
             '/master/bahan',
             '/master/bahan/create',
+            '/akun',
+            '/akun/create',
         ] as $uri) {
             $this->actingAs($admin)->get($uri)->assertStatus(200);
         }
-
-        // Manajemen Akun khusus Owner, bukan Admin
-        $this->actingAs($admin)->get('/akun')->assertStatus(403);
-        $this->actingAs($admin)->get('/akun/create')->assertStatus(403);
-
-        $this->actingAs($owner)->get('/akun')->assertStatus(200);
-        $this->actingAs($owner)->get('/akun/create')->assertStatus(200);
     }
 
     public function test_admin_can_create_penjualan_successfully(): void
@@ -155,7 +151,6 @@ class SimorinOperationalTest extends TestCase
 
     public function test_def02_password_toggle_exists_on_login_and_akun_forms(): void
     {
-        $owner = $this->getOwner();
         $admin = $this->getAdmin();
 
         $this->get('/login')
@@ -163,13 +158,13 @@ class SimorinOperationalTest extends TestCase
             ->assertSee('ph-eye', false)
             ->assertSee('aria-label', false);
 
-        $this->actingAs($owner)
+        $this->actingAs($admin)
             ->get('/akun/create')
             ->assertStatus(200)
             ->assertSee('ph-eye', false)
             ->assertSee('aria-label', false);
 
-        $this->actingAs($owner)
+        $this->actingAs($admin)
             ->get('/akun/'.$admin->id.'/edit')
             ->assertStatus(200)
             ->assertSee('ph-eye', false)
@@ -178,10 +173,10 @@ class SimorinOperationalTest extends TestCase
 
     public function test_def03_and_fk_fix_akun_registration_date_and_safe_deletion(): void
     {
-        $owner = $this->getOwner();
+        $admin = $this->getAdmin();
         $pelanggan = Pelanggan::firstOrFail();
 
-        $this->actingAs($owner)
+        $this->actingAs($admin)
             ->get('/akun')
             ->assertStatus(200)
             ->assertSee('Tanggal Pendaftaran');
@@ -196,22 +191,22 @@ class SimorinOperationalTest extends TestCase
 
         $this->createOrderViaHttp($usedUser, $pelanggan, 100000, 1, 50);
 
-        $this->actingAs($owner)
+        $this->actingAs($admin)
             ->delete('/akun/'.$usedUser->id)
             ->assertRedirect()
             ->assertSessionHas('error');
 
         $this->assertDatabaseHas('users', ['id' => $usedUser->id]);
 
-        // Akun admin yang belum terikat transaksi berhasil dihapus oleh Owner
+        // Akun yang belum terikat transaksi berhasil dihapus
         $unusedUser = User::create([
             'name' => 'Staff Baru Bebas',
             'username' => 'staff_free_'.uniqid(),
             'password' => Hash::make('password123'),
-            'role' => 'admin',
+            'role' => 'owner',
         ]);
 
-        $this->actingAs($owner)
+        $this->actingAs($admin)
             ->delete('/akun/'.$unusedUser->id)
             ->assertRedirect('/akun')
             ->assertSessionHas('success');
@@ -670,86 +665,80 @@ class SimorinOperationalTest extends TestCase
         $this->assertEquals(0.0, (float) $penjualan->balance_due);
     }
 
-    public function test_owner_can_manage_admin_accounts_and_admin_cannot_access_akun(): void
+    public function test_rev8_pembelian_index_has_no_rincian_bahan_column(): void
     {
-        $owner = $this->getOwner();
+        $this->actingAs($this->getAdmin())
+            ->get('/pembelian')
+            ->assertOk()
+            ->assertDontSee('Rincian Bahan');
+    }
+
+    public function test_rev9_pembelian_upload_replace_and_delete_foto_faktur(): void
+    {
+        Storage::fake('public');
         $admin = $this->getAdmin();
+        $supplier = Supplier::firstOrFail();
+        $bahan = BahanBaku::firstOrFail();
 
-        // Admin tidak melihat menu Akun dan diblokir 403 di seluruh endpoint /akun
-        $this->actingAs($admin)
-            ->get('/dashboard')
-            ->assertStatus(200)
-            ->assertDontSee('href="'.route('akun.index').'"', false);
+        $this->actingAs($admin)->post('/pembelian', [
+            'supplier_id' => $supplier->id,
+            'no_faktur' => 'INV-FOTO-001',
+            'tgl_beli' => now()->toDateString(),
+            'foto_faktur' => UploadedFile::fake()->image('faktur.jpg'),
+            'items' => [['bahan_id' => $bahan->id, 'qty' => 1, 'harga_satuan_saat_transaksi' => 10000]],
+        ])->assertRedirect('/pembelian');
 
-        $this->actingAs($admin)->get('/akun')->assertStatus(403);
-        $this->actingAs($admin)->get('/akun/create')->assertStatus(403);
-        $this->actingAs($admin)->get('/akun/'.$owner->id.'/edit')->assertStatus(403);
-        $this->actingAs($admin)->post('/akun', [
-            'name' => 'Unauthorized',
-            'username' => 'unauth_'.uniqid(),
-            'password' => 'secret123',
-            'password_confirmation' => 'secret123',
-            'role' => 'admin',
-        ])->assertStatus(403);
-        $this->actingAs($admin)->put('/akun/'.$owner->id, [
-            'name' => 'Hacked Owner',
-            'username' => $owner->username,
-            'role' => 'admin',
-        ])->assertStatus(403);
-        $this->actingAs($admin)->delete('/akun/'.$owner->id)->assertStatus(403);
+        $pembelian = Pembelian::where('no_faktur', 'INV-FOTO-001')->firstOrFail();
+        $this->assertNotNull($pembelian->foto_faktur);
+        Storage::disk('public')->assertExists($pembelian->foto_faktur);
 
-        // Owner melihat menu Akun dan dapat membuat, mengubah, serta menghapus akun Admin
-        $this->actingAs($owner)
-            ->get('/dashboard')
-            ->assertStatus(200)
-            ->assertSee(route('akun.index'), false);
+        $this->actingAs($admin)->get('/pembelian/'.$pembelian->id)->assertOk()->assertSee('Bukti Faktur');
 
-        $newUsername = 'admin_baru_'.uniqid();
-        $this->actingAs($owner)
-            ->post('/akun', [
-                'name' => 'Admin Baru Kelolaan Owner',
-                'username' => $newUsername,
-                'password' => 'secret123',
-                'password_confirmation' => 'secret123',
-                'role' => 'admin',
-            ])
-            ->assertRedirect('/akun')
-            ->assertSessionHas('success');
+        // Ganti gambar -> file lama terhapus
+        $lama = $pembelian->foto_faktur;
+        $this->actingAs($admin)->put('/pembelian/'.$pembelian->id, [
+            'supplier_id' => $supplier->id,
+            'no_faktur' => 'INV-FOTO-001',
+            'tgl_beli' => now()->toDateString(),
+            'foto_faktur' => UploadedFile::fake()->image('faktur-baru.png'),
+        ])->assertRedirect('/pembelian/'.$pembelian->id);
 
-        $createdAdmin = User::where('username', $newUsername)->firstOrFail();
+        $pembelian->refresh();
+        Storage::disk('public')->assertMissing($lama);
+        Storage::disk('public')->assertExists($pembelian->foto_faktur);
 
-        $this->actingAs($owner)
-            ->put('/akun/'.$createdAdmin->id, [
-                'name' => 'Admin Diubah Owner',
-                'username' => $newUsername,
-                'role' => 'admin',
-            ])
-            ->assertRedirect('/akun')
-            ->assertSessionHas('success');
+        // File non-gambar ditolak
+        $this->actingAs($admin)->put('/pembelian/'.$pembelian->id, [
+            'supplier_id' => $supplier->id,
+            'tgl_beli' => now()->toDateString(),
+            'foto_faktur' => UploadedFile::fake()->create('virus.pdf', 100, 'application/pdf'),
+        ])->assertSessionHasErrors('foto_faktur');
 
-        $this->assertDatabaseHas('users', [
-            'id' => $createdAdmin->id,
-            'name' => 'Admin Diubah Owner',
-        ]);
+        // Owner tidak boleh edit
+        $this->actingAs($this->getOwner())->get('/pembelian/'.$pembelian->id.'/edit')->assertStatus(403);
 
-        // Owner tidak dapat menurunkan role dirinya sendiri menjadi admin
-        $this->actingAs($owner)
-            ->put('/akun/'.$owner->id, [
-                'name' => $owner->name,
-                'username' => $owner->username,
-                'role' => 'admin',
-            ])
-            ->assertRedirect()
-            ->assertSessionHas('error');
+        // Hapus pembelian -> file ikut terhapus
+        $path = $pembelian->foto_faktur;
+        $this->actingAs($admin)->delete('/pembelian/'.$pembelian->id)->assertRedirect('/pembelian');
+        Storage::disk('public')->assertMissing($path);
+    }
 
-        $this->assertSame('owner', $owner->fresh()->role);
+    public function test_rev10_laporan_pembelian_hanya_untuk_owner(): void
+    {
+        $admin = $this->getAdmin();
+        $owner = $this->getOwner();
+        $today = now()->toDateString();
+        $q = "dari={$today}&sampai={$today}";
 
-        // Owner dapat menghapus akun Admin baru yang belum bertransaksi
-        $this->actingAs($owner)
-            ->delete('/akun/'.$createdAdmin->id)
-            ->assertRedirect('/akun')
-            ->assertSessionHas('success');
+        // Admin: penjualan & piutang boleh, pembelian dilarang (halaman & cetak)
+        $this->actingAs($admin)->get("/laporan?jenis=penjualan&{$q}")->assertOk();
+        $this->actingAs($admin)->get("/laporan?jenis=piutang&{$q}")->assertOk();
+        $this->actingAs($admin)->get("/laporan?jenis=pembelian&{$q}")->assertStatus(403);
+        $this->actingAs($admin)->get("/laporan/cetak?jenis=pembelian&{$q}")->assertStatus(403);
+        $this->actingAs($admin)->get('/laporan')->assertOk()->assertDontSee('Rekap Pembelian Bahan Baku');
 
-        $this->assertDatabaseMissing('users', ['id' => $createdAdmin->id]);
+        // Owner: semua jenis
+        $this->actingAs($owner)->get("/laporan?jenis=pembelian&{$q}")->assertOk()->assertSee('Rekap Pembelian Bahan Baku');
+        $this->actingAs($owner)->get("/laporan/cetak?jenis=pembelian&{$q}")->assertOk();
     }
 }

@@ -18,7 +18,7 @@
     </div>
   </div>
 
-  <form action="{{ route('pembelian.store') }}" method="POST" @submit="isSubmitting = true">
+  <form action="{{ route('pembelian.store') }}" method="POST" enctype="multipart/form-data" @submit="isSubmitting = true">
     @csrf
 
     <div style="display:grid;gap:20px;">
@@ -56,6 +56,18 @@
           <label for="no_faktur" class="form-label">No. Faktur Supplier</label>
           <input type="text" name="no_faktur" id="no_faktur" class="form-input font-num"
                  value="{{ old('no_faktur') }}" placeholder="FK-XXXX (opsional)">
+        </div>
+
+        <!-- Revisi #9: upload bukti faktur -->
+        <div style="grid-column:1 / -1;">
+          <label for="foto_faktur" class="form-label">Bukti Faktur (gambar)</label>
+          <input type="file" name="foto_faktur" id="foto_faktur" class="form-input"
+                 accept="image/png,image/jpeg,image/webp"
+                 @change="previewFaktur($event)" style="padding:8px;">
+          <p style="font-size:0.72rem;color:var(--muted);margin-top:4px;">Opsional. Format JPG / PNG / WEBP, maksimal 2 MB.</p>
+          <img x-show="fakturPreview" :src="fakturPreview" alt="Pratinjau bukti faktur"
+               style="display:none;margin-top:10px;max-height:220px;max-width:100%;border:1px solid var(--border);border-radius:8px;">
+          @error('foto_faktur')<p style="color:var(--danger);font-size:0.75rem;margin-top:4px;">{{ $message }}</p>@enderror
         </div>
       </div>
 
@@ -299,6 +311,7 @@ function pembelianForm() {
     isSavingBahan: false,
     bahanError: '',
     bahanOptions: [...initialBahanOptions],
+    fakturPreview: '',
     items: defaultItems,
 
     get grandTotal() {
@@ -329,6 +342,17 @@ function pembelianForm() {
       if (this.items.length > 1) {
         this.items.splice(idx, 1);
       }
+    },
+    previewFaktur(e) {
+      const f = e.target.files[0];
+      if (!f) { this.fakturPreview = ''; return; }
+      if (f.size > 2 * 1024 * 1024) {
+        alert('Ukuran gambar melebihi 2 MB.');
+        e.target.value = '';
+        this.fakturPreview = '';
+        return;
+      }
+      this.fakturPreview = URL.createObjectURL(f);
     },
     formatNum(n) {
       return Math.round(n || 0).toLocaleString('id-ID');

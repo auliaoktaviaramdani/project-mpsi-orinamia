@@ -30,6 +30,10 @@
         Cetak Bukti
       </a>
       @can('admin')
+      <a href="{{ route('pembelian.edit', $pembelian) }}" class="btn-outline" id="btn-edit-pembelian">
+        <i class="ph ph-pencil-simple" aria-hidden="true"></i>
+        Edit
+      </a>
       <button type="button" class="btn-danger" id="btn-hapus-pembelian" @click="showDeleteModal = true">
         <i class="ph ph-trash" aria-hidden="true"></i>
         Hapus Pembelian
@@ -68,6 +72,27 @@
       <span style="font-size:0.8375rem;color:var(--muted);">Total Pembelian</span>
       <span class="font-num" style="font-size:1.25rem;font-weight:700;color:var(--accent);">{{ Fmt::rp($pembelian->total_beli) }}</span>
     </div>
+  </div>
+
+  <!-- Revisi #9: Bukti Faktur -->
+  <div class="panel" style="margin-top:20px;padding:20px;">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
+      <i class="ph-duotone ph-receipt" style="font-size:1.15rem;color:var(--accent);" aria-hidden="true"></i>
+      <h2 style="font-weight:700;font-size:0.9375rem;">Bukti Faktur</h2>
+    </div>
+    @if($pembelian->foto_faktur)
+      <a href="{{ $pembelian->foto_faktur_url }}" target="_blank" rel="noopener" title="Buka ukuran penuh">
+        <img src="{{ $pembelian->foto_faktur_url }}" alt="Bukti faktur {{ $pembelian->no_beli }}"
+             style="max-width:100%;max-height:420px;border:1px solid var(--border);border-radius:8px;">
+      </a>
+    @else
+      <p style="font-size:0.8375rem;color:var(--muted);">
+        Belum ada bukti faktur yang diunggah.
+        @can('admin')
+        <a href="{{ route('pembelian.edit', $pembelian) }}" style="color:var(--accent);font-weight:600;">Unggah sekarang</a>
+        @endcan
+      </p>
+    @endif
   </div>
 
   @can('admin')

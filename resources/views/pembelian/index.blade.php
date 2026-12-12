@@ -2,14 +2,12 @@
 @section('title', 'Pembelian Bahan Baku')
 
 @section('content')
-<div x-data="{ deleteModal: false, deleteUrl: '', deleteNo: '', openDelete(url, no) { this.deleteUrl = url; this.deleteNo = no; this.deleteModal = true; } }">
+<div x-data="{ deleteModal: false, deleteUrl: '', deleteNo: '', openDelete(url, no) { this.deleteUrl = url; this.deleteNo = no; this.deleteModal = true; },
+  fakturModal: false, fakturUrl: '', fakturNo: '', openFaktur(url, no) { this.fakturUrl = url; this.fakturNo = no; this.fakturModal = true; } }">
 
   <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px;">
     <div>
       <h1 class="font-editorial" style="font-size:1.75rem;font-weight:600;">Pembelian Bahan Baku</h1>
-      <p style="font-size:0.8375rem;color:var(--muted);margin-top:4px;">
-        Riwayat pembelian kain dan aksesoris. Harga disimpan sebagai snapshot riil saat transaksi (BR-06).
-      </p>
     </div>
     @can('admin')
     <a href="{{ route('pembelian.create') }}" class="btn-primary" id="btn-pembelian-baru">
@@ -40,10 +38,10 @@
         <tr>
           <th>No. Beli</th>
           <th>No. Faktur</th>
+          <th style="text-align:center;">Faktur</th>
           <th>Supplier</th>
           <th>Tgl. Beli</th>
           <th>Dicatat</th>
-          <th>Rincian Bahan</th>
           <th style="text-align:right;">Total Beli</th>
           <th style="text-align:center;">Aksi</th>
         </tr>
@@ -58,16 +56,21 @@
             </a>
           </td>
           <td class="font-num" style="font-size:0.8rem;color:var(--muted);">{{ $p->no_faktur ?: '-' }}</td>
+          <td style="text-align:center;">
+            @if($p->foto_faktur)
+            <button type="button" class="badge-lunas" id="btn-lihat-faktur-{{ $p->id }}"
+                    style="display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:6px;font-size:0.72rem;font-weight:700;cursor:pointer;"
+                    @click="openFaktur('{{ $p->foto_faktur_url }}', '{{ $p->no_beli }}')"
+                    aria-label="Lihat bukti faktur {{ $p->no_beli }}">
+              <i class="ph ph-file-image" aria-hidden="true"></i> Lihat
+            </button>
+            @else
+            <span style="color:var(--muted);">-</span>
+            @endif
+          </td>
           <td style="font-weight:600;font-size:0.8375rem;">{{ $p->supplier->nama }}</td>
           <td class="font-num" style="font-size:0.8rem;white-space:nowrap;">{{ \App\Support\Fmt::tglPendek($p->tgl_beli) }}</td>
           <td class="font-num" style="font-size:0.75rem;color:var(--muted);white-space:nowrap;">{{ $p->created_at->format('d/m/Y H:i') }}</td>
-          <td style="font-size:0.76rem;max-width:250px;color:var(--muted);">
-            @foreach($p->details as $d)
-            <span><strong style="color:var(--text);">{{ $d->bahan->nama_bahan }}</strong>
-              <span class="font-num">({{ number_format($d->qty, 2, ',', '.') }} {{ $d->bahan->satuan }} @ {{ \App\Support\Fmt::rp($d->harga_satuan_saat_transaksi) }})</span>
-            </span>@if(!$loop->last), @endif
-            @endforeach
-          </td>
           <td class="font-num" style="text-align:right;font-weight:700;">{{ \App\Support\Fmt::rp($p->total_beli) }}</td>
           <td style="text-align:center;white-space:nowrap;">
             <div style="display:inline-flex;align-items:center;gap:6px;">
@@ -105,6 +108,32 @@
   </div>
   @endif
   @endif
+
+  <!-- Modal Preview Bukti Faktur (Revisi #9) -->
+  <div x-show="fakturModal" x-cloak class="modal-overlay" @click.self="fakturModal = false" @keydown.escape.window="fakturModal = false"
+       role="dialog" aria-modal="true" aria-label="Preview Bukti Faktur" id="modal-preview-faktur">
+    <div class="modal-box" @click.stop style="max-width:720px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <i class="ph-duotone ph-receipt" style="font-size:1.25rem;color:var(--accent);" aria-hidden="true"></i>
+          <h2 style="font-size:1.05rem;font-weight:700;">Bukti Faktur <span class="font-num" style="color:var(--accent);" x-text="fakturNo"></span></h2>
+        </div>
+        <button type="button" @click="fakturModal = false" aria-label="Tutup preview"
+                style="background:none;border:none;cursor:pointer;color:var(--muted);width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;">
+          <i class="ph ph-x" style="font-size:1.1rem;" aria-hidden="true"></i>
+        </button>
+      </div>
+      <div style="text-align:center;max-height:70vh;overflow:auto;">
+        <img :src="fakturUrl" alt="Bukti faktur" style="max-width:100%;border:1px solid var(--border);border-radius:8px;">
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+        <a :href="fakturUrl" target="_blank" rel="noopener" class="btn-outline">
+          <i class="ph ph-arrow-square-out" aria-hidden="true"></i> Buka ukuran penuh
+        </a>
+        <button type="button" class="btn-primary" @click="fakturModal = false">Tutup</button>
+      </div>
+    </div>
+  </div>
 
   @can('admin')
   <!-- Modal Konfirmasi Hapus Pembelian (DEF-13) -->

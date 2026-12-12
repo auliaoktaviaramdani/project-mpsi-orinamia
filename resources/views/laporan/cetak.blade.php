@@ -214,7 +214,7 @@
               <td style="text-align:center;">{{ $idx + 1 }}</td>
               <td class="font-num" style="font-weight:600;">{{ $row->no_beli }}</td>
               <td class="font-num">{{ Fmt::date($row->tgl_beli) }}</td>
-              <td>{{ $row->supplier->nama_supplier ?? 'Umum' }}</td>
+              <td>{{ $row->supplier->nama ?? 'Umum' }}</td>
               <td class="font-num" style="text-align:right;font-weight:600;">{{ Fmt::rupiah($row->total_beli) }}</td>
             </tr>
           @else
