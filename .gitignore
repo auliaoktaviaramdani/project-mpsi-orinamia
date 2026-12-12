@@ -1,55 +1,94 @@
 # ------------------------------------------------------------------
 # SIMORIN - Git Ignore Rules
-# PT Cahaya Binar Berlian (ORINAMIA Konveksi & Daily Wear)
+# PT Cahaya Binar Berlian (ORINAMIA Daily Wear & Konveksi)
 # ------------------------------------------------------------------
 
-# Environment & Credentials
+# Environment & Secrets
 .env
 .env.backup
 .env.production
 .env.*
 !.env.example
 /auth.json
+*.pem
+*.key
 
-# Composer & Node Dependencies
+# Dependencies (Composer & Node)
 /vendor
 /node_modules
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
 
 # Build & Compiled Assets
 /public/build
 /public/hot
 /public/storage
 /public/fonts-manifest.dev.json
+/bootstrap/cache/*.php
 
-# Laravel Storage & Framework Caches
+# Local SQLite & Database Backups
+/database/*.sqlite
+/database/*.sqlite-journal
+/database/*.sqlite-shm
+/database/*.sqlite-wal
+*.sql.bak
+
+# Laravel Storage, Logs & Runtime Caches
 *.log
 /storage/*.key
 /storage/pail
 /storage/logs/*.log
+/storage/app/public/*
+!/storage/app/public/.gitignore
 /storage/framework/cache/data/*
 !/storage/framework/cache/data/.gitignore
+/storage/framework/cache/locks/*
+!/storage/framework/cache/locks/.gitignore
 /storage/framework/sessions/*
 !/storage/framework/sessions/.gitignore
+/storage/framework/testing/*
+!/storage/framework/testing/.gitignore
 /storage/framework/views/*
 !/storage/framework/views/.gitignore
 
-# Testing & Tools Cache
+# Testing, Coverage & Static Analysis Cache
 .phpunit.result.cache
 /.phpunit.cache
+/coverage
+/.coverage
 _ide_helper.php
+_ide_helper_models.php
 .phpactor.json
 
-# IDE & Editor Specific
+# Scratch, Prototypes, Python Helpers & Archives
+/scratch
+/stitch-reference
+__pycache__/
+*.py[cod]
+*.zip
+*.rar
+*.7z
+*.tar.gz
+*.bak
+*.tmp
+*.swp
+*~
+
+# IDE, Editor & Local Tooling
 /.vscode
 /.idea
 /.cursor/
+/.claude/
+/.gemini/
 /.nova
 /.zed
 /.codex
 /.agents
 /.codegraph
 
-# OS Specific Artifacts
+# OS Artifacts
 .DS_Store
 Thumbs.db
 ehthumbs.db

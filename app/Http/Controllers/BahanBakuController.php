@@ -73,4 +73,26 @@ class BahanBakuController extends Controller
         return redirect()->route('master.bahan.index')
             ->with('success', 'Bahan baku berhasil dihapus.');
     }
+
+    /**
+     * AJAX / Quick-store dari modal di form pembelian bahan
+     */
+    public function quickStore(Request $request)
+    {
+        $validated = $request->validate([
+            'nama_bahan' => ['required', 'string', 'max:100'],
+            'satuan' => ['required', 'string', 'max:25'],
+            'harga_beli' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        $validated['no_bahan'] = BahanBaku::nextNoBahan();
+        $validated['is_active'] = true;
+
+        $bahan = BahanBaku::create($validated);
+
+        return response()->json([
+            'success' => true,
+            'bahan' => $bahan,
+        ]);
+    }
 }

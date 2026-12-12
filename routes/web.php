@@ -42,24 +42,28 @@ Route::middleware('auth')->group(function () {
         Route::get('/penjualan/create', [PenjualanController::class, 'create'])->name('penjualan.create');
         Route::post('/penjualan', [PenjualanController::class, 'store'])->name('penjualan.store');
         Route::patch('/penjualan/{penjualan}/terkirim', [PenjualanController::class, 'tandaiTerkirim'])->name('penjualan.terkirim');
+        Route::patch('/penjualan/{penjualan}/status', [PenjualanController::class, 'updateStatus'])->name('penjualan.status');
+        Route::delete('/penjualan/{penjualan}', [PenjualanController::class, 'destroy'])->name('penjualan.destroy');
 
         // Pembayaran invoice
         Route::post('/invoice/{invoice}/bayar', [PembayaranController::class, 'store'])->name('pembayaran.store');
     });
 
     Route::get('/penjualan/{penjualan}', [PenjualanController::class, 'show'])->name('penjualan.show');
+    Route::get('/penjualan/{penjualan}/cetak', [PenjualanController::class, 'cetak'])->name('penjualan.cetak');
 
     // Invoice cetak (semua user bisa cetak)
     Route::get('/invoice/{invoice}/cetak', [InvoiceController::class, 'cetak'])->name('invoice.cetak');
 
     // ---------------------------------------------------------------
-    // Pembelian: index & show bisa dibaca semua, create admin only
+    // Pembelian: index & show bisa dibaca semua, create & delete admin only
     // ---------------------------------------------------------------
     Route::get('/pembelian', [PembelianController::class, 'index'])->name('pembelian.index');
 
     Route::middleware('role:admin')->group(function () {
         Route::get('/pembelian/create', [PembelianController::class, 'create'])->name('pembelian.create');
         Route::post('/pembelian', [PembelianController::class, 'store'])->name('pembelian.store');
+        Route::delete('/pembelian/{pembelian}', [PembelianController::class, 'destroy'])->name('pembelian.destroy');
     });
 
     Route::get('/pembelian/{pembelian}', [PembelianController::class, 'show'])->name('pembelian.show');
@@ -101,6 +105,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/master/bahan/{bahanBaku}/edit', [BahanBakuController::class, 'edit'])->name('master.bahan.edit');
         Route::put('/master/bahan/{bahanBaku}', [BahanBakuController::class, 'update'])->name('master.bahan.update');
         Route::delete('/master/bahan/{bahanBaku}', [BahanBakuController::class, 'destroy'])->name('master.bahan.destroy');
+        Route::post('/master/bahan/quick', [BahanBakuController::class, 'quickStore'])->name('master.bahan.quick');
 
         // Manajemen Akun
         Route::get('/akun', [AkunController::class, 'index'])->name('akun.index');
