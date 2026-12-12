@@ -1,3 +1,4 @@
+
 @extends('layouts.simorin')
 @section('title', 'Detail Pembelian - ' . $pembelian->no_beli)
 
@@ -25,10 +26,6 @@
     </div>
 
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-      <a href="{{ route('pembelian.cetak', $pembelian) }}" class="btn-primary" target="_blank" id="btn-cetak-pembelian">
-        <i class="ph ph-printer" style="font-size:1.05rem;" aria-hidden="true"></i>
-        Cetak Bukti
-      </a>
       @can('owner')
       <a href="{{ route('pembelian.edit', $pembelian) }}" class="btn-outline" id="btn-edit-pembelian">
         <i class="ph ph-pencil-simple" aria-hidden="true"></i>
@@ -68,18 +65,20 @@
         @endforeach
       </tbody>
     </table>
+
     <div style="padding:16px 20px;background:var(--tint);border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
       <span style="font-size:0.8375rem;color:var(--muted);">Total Pembelian</span>
       <span class="font-num" style="font-size:1.25rem;font-weight:700;color:var(--accent);">{{ Fmt::rp($pembelian->total_beli) }}</span>
     </div>
   </div>
 
-  <!-- Revisi #9: Bukti Faktur -->
+  <!-- Bukti Faktur -->
   <div class="panel" style="margin-top:20px;padding:20px;">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;">
       <i class="ph-duotone ph-receipt" style="font-size:1.15rem;color:var(--accent);" aria-hidden="true"></i>
       <h2 style="font-weight:700;font-size:0.9375rem;">Bukti Faktur</h2>
     </div>
+
     @if($pembelian->foto_faktur)
       <a href="{{ $pembelian->foto_faktur_url }}" target="_blank" rel="noopener" title="Buka ukuran penuh">
         <img src="{{ $pembelian->foto_faktur_url }}" alt="Bukti faktur {{ $pembelian->no_beli }}"
@@ -105,13 +104,19 @@
         </div>
         <h2 style="font-size:1.05rem;font-weight:700;">Hapus Transaksi Pembelian</h2>
       </div>
+
       <p style="font-size:0.85rem;color:var(--muted);line-height:1.55;margin-bottom:20px;">
         Apakah Anda yakin ingin menghapus transaksi pembelian <strong class="font-num" style="color:var(--text);">{{ $pembelian->no_beli }}</strong> beserta seluruh item bahannya? Tindakan ini tidak dapat dibatalkan.
       </p>
+
       <form action="{{ route('pembelian.destroy', $pembelian) }}" method="POST" style="display:flex;justify-content:flex-end;gap:10px;">
         @csrf
         @method('DELETE')
-        <button type="button" class="btn-outline" @click="showDeleteModal = false">Batal</button>
+
+        <button type="button" class="btn-outline" @click="showDeleteModal = false">
+          Batal
+        </button>
+
         <button type="submit" class="btn-danger" id="btn-konfirmasi-hapus-pembelian">
           <i class="ph ph-trash" aria-hidden="true"></i>
           Ya, Hapus Pembelian

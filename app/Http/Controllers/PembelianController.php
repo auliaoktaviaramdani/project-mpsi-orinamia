@@ -71,7 +71,7 @@ class PembelianController extends Controller
             'items.*.harga_satuan_saat_transaksi' => ['required', 'numeric', 'min:0'],
         ]);
 
-        // Revisi #9: simpan bukti faktur (opsional) di disk public; bersihkan bila transaksi DB gagal
+        // Simpan bukti faktur (opsional) di disk public
         $fotoPath = $request->hasFile('foto_faktur')
             ? $request->file('foto_faktur')->store('faktur-pembelian', 'public')
             : null;
@@ -79,6 +79,7 @@ class PembelianController extends Controller
         try {
             $pembelian = DB::transaction(function () use ($validated, $fotoPath) {
                 $total = 0;
+
                 foreach ($validated['items'] as $item) {
                     $total += (float) $item['qty'] * (float) $item['harga_satuan_saat_transaksi'];
                 }
@@ -97,6 +98,7 @@ class PembelianController extends Controller
 
                 foreach ($validated['items'] as $item) {
                     $subtotal = (float) $item['qty'] * (float) $item['harga_satuan_saat_transaksi'];
+
                     DetailBeli::create([
                         'pembelian_id' => $pembelian->id,
                         'bahan_id' => $item['bahan_id'],
@@ -128,8 +130,8 @@ class PembelianController extends Controller
     }
 
     /**
-     * Revisi #9: form edit data induk pembelian (supplier, faktur, tanggal, bukti faktur).
-     * Item bahan & harga tidak diubah agar snapshot harga (BR-06) tetap utuh.
+     * Form edit data pembelian.
+     * Item bahan dan harga tidak diubah agar snapshot harga tetap utuh.
      */
     public function edit(Pembelian $pembelian)
     {
@@ -165,7 +167,7 @@ class PembelianController extends Controller
             'foto_faktur' => $fotoBaru,
         ]);
 
-        // Hapus file lama dari storage bila diganti / dihapus
+        // Hapus file lama dari storage bila diganti atau dihapus
         if ($fotoLama && $fotoLama !== $fotoBaru) {
             Storage::disk('public')->delete($fotoLama);
         }
@@ -174,15 +176,8 @@ class PembelianController extends Controller
             ->with('success', 'Data pembelian '.$pembelian->no_beli.' berhasil diperbarui.');
     }
 
-    public function cetak(Pembelian $pembelian)
-    {
-        $pembelian->load(['supplier', 'user', 'details.bahan']);
-
-        return view('pembelian.cetak', compact('pembelian'));
-    }
-
     /**
-     * Hapus transaksi pembelian bahan baku khusus Admin (DEF-13)
+     * Hapus transaksi pembelian bahan baku (DEF-13).
      */
     public function destroy(Pembelian $pembelian)
     {

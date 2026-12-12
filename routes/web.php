@@ -1,3 +1,4 @@
+
 <?php
 
 use App\Http\Controllers\AkunController;
@@ -14,7 +15,7 @@ use App\Http\Controllers\SupplierController;
 use Illuminate\Support\Facades\Route;
 
 // ------------------------------------------------------------------
-// Halaman Utama / Landing Page Perusahaan (PT Cahaya Binar Berlian - Orinamia)
+// Halaman Utama / Landing Page Perusahaan
 // ------------------------------------------------------------------
 Route::get('/', fn () => view('welcome'))->name('home');
 
@@ -68,19 +69,19 @@ Route::middleware('auth')->group(function () {
     Route::get('/laporan/cetak', [LaporanController::class, 'show'])->name('laporan.show');
 
     // ---------------------------------------------------------------
-    // Area khusus Owner / Pimpinan:
-    // Pembelian (CRUD + Foto Faktur), Master Supplier, Master Bahan Baku, Kelola Akun
+    // Area khusus Owner / Pimpinan
+    // Pembelian (CRUD + Foto Faktur), Master Supplier,
+    // Master Bahan Baku, Kelola Akun
     // ---------------------------------------------------------------
     Route::middleware('role:owner')->group(function () {
 
-        // Pembelian Bahan Baku (termasuk Edit & Upload Foto Faktur dari dev-aulia)
+        // Pembelian Bahan Baku (CRUD + Foto Faktur)
         Route::get('/pembelian', [PembelianController::class, 'index'])->name('pembelian.index');
         Route::get('/pembelian/create', [PembelianController::class, 'create'])->name('pembelian.create');
         Route::post('/pembelian', [PembelianController::class, 'store'])->name('pembelian.store');
         Route::get('/pembelian/{pembelian}/edit', [PembelianController::class, 'edit'])->name('pembelian.edit');
         Route::put('/pembelian/{pembelian}', [PembelianController::class, 'update'])->name('pembelian.update');
         Route::get('/pembelian/{pembelian}', [PembelianController::class, 'show'])->name('pembelian.show');
-        Route::get('/pembelian/{pembelian}/cetak', [PembelianController::class, 'cetak'])->name('pembelian.cetak');
         Route::delete('/pembelian/{pembelian}', [PembelianController::class, 'destroy'])->name('pembelian.destroy');
 
         // Master Supplier
