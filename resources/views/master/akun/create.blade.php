@@ -33,8 +33,8 @@
       <div style="margin-bottom:16px;">
         <label class="form-label" for="role">Peran Akses (Role) <span style="color:var(--danger);">*</span></label>
         <select id="role" name="role" class="form-input" required>
-          <option value="admin" {{ old('role') === 'admin' ? 'selected' : '' }}>Admin Operasional (Input pesanan, cetak invoice, kelola master)</option>
-          <option value="owner" {{ old('role') === 'owner' ? 'selected' : '' }}>Owner / Pimpinan (Melihat seluruh data transaksi dan laporan)</option>
+          <option value="admin" {{ old('role') === 'admin' ? 'selected' : '' }}>Admin Operasional (Input pesanan, pembayaran, pembelian, kelola master)</option>
+          <option value="owner" {{ old('role') === 'owner' ? 'selected' : '' }}>Owner / Pimpinan (Mengatur akun admin, memantau transaksi dan laporan)</option>
         </select>
         @error('role')<p style="color:var(--danger);font-size:0.75rem;margin-top:4px;">{{ $message }}</p>@enderror
       </div>

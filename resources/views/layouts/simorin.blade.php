@@ -721,7 +721,7 @@
           Laporan
         </a>
 
-        @can('admin')
+        @can('owner')
         <a href="{{ route('akun.index') }}"
            class="nav-pill {{ request()->routeIs('akun.*') ? 'nav-pill-active' : 'nav-pill-inactive' }}">
           <i class="ph ph-users" aria-hidden="true"></i>
@@ -799,6 +799,8 @@
         <a href="{{ route('master.bahan.index') }}" class="btn-outline" style="justify-content:flex-start;font-size:0.8rem;">
           <i class="ph ph-swatches" aria-hidden="true"></i> Bahan Baku
         </a>
+        @endcan
+        @can('owner')
         <a href="{{ route('akun.index') }}" class="btn-outline" style="justify-content:flex-start;font-size:0.8rem;">
           <i class="ph ph-users" aria-hidden="true"></i> Akun
         </a>

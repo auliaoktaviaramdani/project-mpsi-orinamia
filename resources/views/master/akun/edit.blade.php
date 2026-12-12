@@ -33,10 +33,18 @@
 
       <div style="margin-bottom:16px;">
         <label class="form-label" for="role">Peran Akses (Role) <span style="color:var(--danger);">*</span></label>
-        <select id="role" name="role" class="form-input" required>
-          <option value="admin" {{ old('role', $akun->role) === 'admin' ? 'selected' : '' }}>Admin Operasional</option>
-          <option value="owner" {{ old('role', $akun->role) === 'owner' ? 'selected' : '' }}>Owner / Pimpinan</option>
-        </select>
+        @if($akun->id === auth()->id())
+          <input type="hidden" name="role" value="{{ $akun->role }}">
+          <select id="role" class="form-input" disabled aria-disabled="true">
+            <option value="owner" selected>Owner / Pimpinan</option>
+          </select>
+          <span style="display:block;font-size:0.75rem;color:var(--muted);margin-top:4px;">Peran akun Owner yang sedang Anda gunakan terkunci agar akses pimpinan tetap terjaga.</span>
+        @else
+          <select id="role" name="role" class="form-input" required>
+            <option value="admin" {{ old('role', $akun->role) === 'admin' ? 'selected' : '' }}>Admin Operasional</option>
+            <option value="owner" {{ old('role', $akun->role) === 'owner' ? 'selected' : '' }}>Owner / Pimpinan</option>
+          </select>
+        @endif
         @error('role')<p style="color:var(--danger);font-size:0.75rem;margin-top:4px;">{{ $message }}</p>@enderror
       </div>
 

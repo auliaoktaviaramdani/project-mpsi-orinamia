@@ -72,6 +72,7 @@ class SimorinOperationalTest extends TestCase
     public function test_authenticated_admin_can_access_dashboard_and_pages(): void
     {
         $admin = $this->getAdmin();
+        $owner = $this->getOwner();
 
         foreach ([
             '/dashboard',
@@ -86,11 +87,16 @@ class SimorinOperationalTest extends TestCase
             '/master/supplier/create',
             '/master/bahan',
             '/master/bahan/create',
-            '/akun',
-            '/akun/create',
         ] as $uri) {
             $this->actingAs($admin)->get($uri)->assertStatus(200);
         }
+
+        // Manajemen Akun khusus Owner, bukan Admin
+        $this->actingAs($admin)->get('/akun')->assertStatus(403);
+        $this->actingAs($admin)->get('/akun/create')->assertStatus(403);
+
+        $this->actingAs($owner)->get('/akun')->assertStatus(200);
+        $this->actingAs($owner)->get('/akun/create')->assertStatus(200);
     }
 
     public function test_admin_can_create_penjualan_successfully(): void
@@ -149,6 +155,7 @@ class SimorinOperationalTest extends TestCase
 
     public function test_def02_password_toggle_exists_on_login_and_akun_forms(): void
     {
+        $owner = $this->getOwner();
         $admin = $this->getAdmin();
 
         $this->get('/login')
@@ -156,13 +163,13 @@ class SimorinOperationalTest extends TestCase
             ->assertSee('ph-eye', false)
             ->assertSee('aria-label', false);
 
-        $this->actingAs($admin)
+        $this->actingAs($owner)
             ->get('/akun/create')
             ->assertStatus(200)
             ->assertSee('ph-eye', false)
             ->assertSee('aria-label', false);
 
-        $this->actingAs($admin)
+        $this->actingAs($owner)
             ->get('/akun/'.$admin->id.'/edit')
             ->assertStatus(200)
             ->assertSee('ph-eye', false)
@@ -171,10 +178,10 @@ class SimorinOperationalTest extends TestCase
 
     public function test_def03_and_fk_fix_akun_registration_date_and_safe_deletion(): void
     {
-        $admin = $this->getAdmin();
+        $owner = $this->getOwner();
         $pelanggan = Pelanggan::firstOrFail();
 
-        $this->actingAs($admin)
+        $this->actingAs($owner)
             ->get('/akun')
             ->assertStatus(200)
             ->assertSee('Tanggal Pendaftaran');
@@ -189,22 +196,22 @@ class SimorinOperationalTest extends TestCase
 
         $this->createOrderViaHttp($usedUser, $pelanggan, 100000, 1, 50);
 
-        $this->actingAs($admin)
+        $this->actingAs($owner)
             ->delete('/akun/'.$usedUser->id)
             ->assertRedirect()
             ->assertSessionHas('error');
 
         $this->assertDatabaseHas('users', ['id' => $usedUser->id]);
 
-        // Akun yang belum terikat transaksi berhasil dihapus
+        // Akun admin yang belum terikat transaksi berhasil dihapus oleh Owner
         $unusedUser = User::create([
             'name' => 'Staff Baru Bebas',
             'username' => 'staff_free_'.uniqid(),
             'password' => Hash::make('password123'),
-            'role' => 'owner',
+            'role' => 'admin',
         ]);
 
-        $this->actingAs($admin)
+        $this->actingAs($owner)
             ->delete('/akun/'.$unusedUser->id)
             ->assertRedirect('/akun')
             ->assertSessionHas('success');
@@ -661,5 +668,88 @@ class SimorinOperationalTest extends TestCase
         $penjualan->refresh();
         $this->assertSame('LUNAS', $penjualan->status);
         $this->assertEquals(0.0, (float) $penjualan->balance_due);
+    }
+
+    public function test_owner_can_manage_admin_accounts_and_admin_cannot_access_akun(): void
+    {
+        $owner = $this->getOwner();
+        $admin = $this->getAdmin();
+
+        // Admin tidak melihat menu Akun dan diblokir 403 di seluruh endpoint /akun
+        $this->actingAs($admin)
+            ->get('/dashboard')
+            ->assertStatus(200)
+            ->assertDontSee('href="'.route('akun.index').'"', false);
+
+        $this->actingAs($admin)->get('/akun')->assertStatus(403);
+        $this->actingAs($admin)->get('/akun/create')->assertStatus(403);
+        $this->actingAs($admin)->get('/akun/'.$owner->id.'/edit')->assertStatus(403);
+        $this->actingAs($admin)->post('/akun', [
+            'name' => 'Unauthorized',
+            'username' => 'unauth_'.uniqid(),
+            'password' => 'secret123',
+            'password_confirmation' => 'secret123',
+            'role' => 'admin',
+        ])->assertStatus(403);
+        $this->actingAs($admin)->put('/akun/'.$owner->id, [
+            'name' => 'Hacked Owner',
+            'username' => $owner->username,
+            'role' => 'admin',
+        ])->assertStatus(403);
+        $this->actingAs($admin)->delete('/akun/'.$owner->id)->assertStatus(403);
+
+        // Owner melihat menu Akun dan dapat membuat, mengubah, serta menghapus akun Admin
+        $this->actingAs($owner)
+            ->get('/dashboard')
+            ->assertStatus(200)
+            ->assertSee(route('akun.index'), false);
+
+        $newUsername = 'admin_baru_'.uniqid();
+        $this->actingAs($owner)
+            ->post('/akun', [
+                'name' => 'Admin Baru Kelolaan Owner',
+                'username' => $newUsername,
+                'password' => 'secret123',
+                'password_confirmation' => 'secret123',
+                'role' => 'admin',
+            ])
+            ->assertRedirect('/akun')
+            ->assertSessionHas('success');
+
+        $createdAdmin = User::where('username', $newUsername)->firstOrFail();
+
+        $this->actingAs($owner)
+            ->put('/akun/'.$createdAdmin->id, [
+                'name' => 'Admin Diubah Owner',
+                'username' => $newUsername,
+                'role' => 'admin',
+            ])
+            ->assertRedirect('/akun')
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $createdAdmin->id,
+            'name' => 'Admin Diubah Owner',
+        ]);
+
+        // Owner tidak dapat menurunkan role dirinya sendiri menjadi admin
+        $this->actingAs($owner)
+            ->put('/akun/'.$owner->id, [
+                'name' => $owner->name,
+                'username' => $owner->username,
+                'role' => 'admin',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('error');
+
+        $this->assertSame('owner', $owner->fresh()->role);
+
+        // Owner dapat menghapus akun Admin baru yang belum bertransaksi
+        $this->actingAs($owner)
+            ->delete('/akun/'.$createdAdmin->id)
+            ->assertRedirect('/akun')
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseMissing('users', ['id' => $createdAdmin->id]);
     }
 }

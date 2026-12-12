@@ -23,7 +23,7 @@
         Manajemen Akun Pengguna
       </h1>
       <p style="font-size:0.875rem;color:var(--muted);margin-top:4px;">
-        Kelola hak akses Admin Operasional dan Pemilik (Owner) SIMORIN. Akun yang telah mencatat transaksi dikunci demi integritas audit.
+        Wewenang khusus Owner / Pimpinan untuk mengatur akun Admin Operasional dan akses sistem SIMORIN. Akun yang telah mencatat transaksi dikunci demi integritas audit.
       </p>
     </div>
     <div>
@@ -93,15 +93,15 @@
                   </span>
                 </td>
                 <td style="text-align:center;">
-                  @if($u->role === 'admin')
-                    <span class="badge-pill-role" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;font-size:0.75rem;font-weight:600;background:var(--tint);color:var(--accent);border:1px solid var(--border);">
-                      <i class="ph ph-shield-check" aria-hidden="true"></i>
-                      Admin Operasional
+                  @if($u->role === 'owner')
+                    <span class="badge-pill-role" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;font-size:0.75rem;font-weight:700;background:var(--tint);color:var(--accent);border:1px solid var(--border);">
+                      <i class="ph-duotone ph-crown" aria-hidden="true"></i>
+                      Owner / Pimpinan
                     </span>
                   @else
                     <span style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:6px;font-size:0.75rem;font-weight:600;background:var(--info-bg);color:var(--info);border:1px solid var(--info-border);">
-                      <i class="ph ph-eye" aria-hidden="true"></i>
-                      Owner / Pimpinan
+                      <i class="ph ph-shield-check" aria-hidden="true"></i>
+                      Admin Operasional
                     </span>
                   @endif
                 </td>

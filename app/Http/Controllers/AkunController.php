@@ -13,7 +13,9 @@ class AkunController extends Controller
 {
     public function index()
     {
-        $akuns = User::orderBy('name')->get();
+        $akuns = User::orderByRaw("CASE WHEN role = 'owner' THEN 0 ELSE 1 END")
+            ->orderBy('name')
+            ->get();
 
         return view('master.akun.index', compact('akuns'));
     }
@@ -57,6 +59,18 @@ class AkunController extends Controller
             'role' => ['required', Rule::in(['admin', 'owner'])],
         ]);
 
+        if ($akun->id === Auth::id() && $validated['role'] !== 'owner') {
+            return back()
+                ->withInput()
+                ->with('error', 'Anda tidak dapat menurunkan peran akun Owner yang sedang digunakan.');
+        }
+
+        if ($akun->role === 'owner' && $validated['role'] !== 'owner' && User::where('role', 'owner')->count() <= 1) {
+            return back()
+                ->withInput()
+                ->with('error', 'Minimal harus terdapat satu akun Owner / Pimpinan aktif di sistem.');
+        }
+
         $data = [
             'name' => $validated['name'],
             'username' => $validated['username'],
@@ -77,6 +91,10 @@ class AkunController extends Controller
     {
         if ($akun->id === Auth::id()) {
             return back()->with('error', 'Tidak dapat menghapus akun yang sedang digunakan.');
+        }
+
+        if ($akun->role === 'owner' && User::where('role', 'owner')->count() <= 1) {
+            return back()->with('error', 'Minimal harus terdapat satu akun Owner / Pimpinan aktif di sistem.');
         }
 
         if ($akun->digunakan()) {
