@@ -3,7 +3,9 @@
 @section('content')
 <div style="max-width:560px;margin:0 auto;">
   <div style="display:flex;align-items:center;gap:12px;margin-bottom:24px;">
-    <a href="{{ route('master.supplier.index') }}" class="btn-outline" style="min-height:36px;padding:4px 12px;font-size:0.8rem;">&larr;</a>
+    <a href="{{ route('master.supplier.index') }}" class="btn-outline" style="min-height:40px;padding:4px 12px;font-size:0.8rem;">
+      <i class="ph ph-arrow-left" aria-hidden="true"></i> Kembali
+    </a>
     <div>
       <h1 class="font-editorial" style="font-size:1.5rem;font-weight:600;">Tambah Supplier</h1>
       <p style="font-size:0.8rem;color:var(--muted);">No. Otomatis: <span class="font-num" style="font-weight:700;color:var(--accent);">{{ $noSupplier }}</span></p>
