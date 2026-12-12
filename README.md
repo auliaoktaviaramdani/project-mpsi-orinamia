@@ -6,12 +6,15 @@
   <img src="https://img.shields.io/badge/Laravel-13.x-FF2D20?style=for-the-badge&logo=laravel&logoColor=white" alt="Laravel 13">
   <img src="https://img.shields.io/badge/PHP-8.3%2B-777BB4?style=for-the-badge&logo=php&logoColor=white" alt="PHP 8.3+">
   <img src="https://img.shields.io/badge/Database-MySQL%20%2F%20MariaDB-4479A1?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL / MariaDB">
-  <img src="https://img.shields.io/badge/PHPUnit-21%20Passed%20(211%20Assertions)-1E7E4E?style=for-the-badge" alt="PHPUnit Passed">
+  <img src="https://img.shields.io/badge/PHPUnit-22%20Passed%20(288%20Assertions)-1E7E4E?style=for-the-badge" alt="PHPUnit Passed">
 </p>
 
 SIMORIN adalah aplikasi web manajemen operasional konveksi berbasis **Make-to-Order (MTO)** milik **PT Cahaya Binar Berlian** (**ORINAMIA Daily Wear & Konveksi**). Aplikasi ini menangani profil perusahaan publik, pencatatan pesanan seragam custom, penagihan dua termin (Uang Muka / DP dan Pelunasan), pengadaan bahan baku dengan snapshot harga riil, serta laporan penjualan, pembelian, dan piutang siap cetak.
 
 Dokumen spesifikasi kebutuhan lengkap tersedia di [`docs/Dokumen_Spesifikasi_Kebutuhan_Sistem_SIMORIN.docx`](docs/Dokumen_Spesifikasi_Kebutuhan_Sistem_SIMORIN.docx).
+
+### Batasan Sistem
+Sistem SIMORIN mencakup pengelolaan data master (pelanggan, supplier, bahan baku, dan akun pengguna), pencatatan pesanan penjualan, penerbitan faktur DP dan pelunasan, pencatatan pembayaran dua termin, pencatatan pengiriman dan tanggal kirim, pengadaan bahan baku, serta laporan penjualan, pembelian, dan piutang. Proses penawaran dan negosiasi, pembuatan PO dan MOU, pembuatan pola dan sampel, pengiriman bahan ke mitra konveksi dengan surat jalan, proses produksi (potong, jahit, pemberian label), serta quality control berada di luar cakupan sistem dan tetap dijalankan secara manual sesuai alur kerja Orinamia.
 
 ---
 
@@ -55,7 +58,7 @@ Dokumen spesifikasi kebutuhan lengkap tersedia di [`docs/Dokumen_Spesifikasi_Keb
 | **Backend** | PHP `^8.3` (teruji di PHP 8.4), Laravel `^13.17` |
 | **Database** | MySQL / MariaDB (`InnoDB`, `utf8mb4_general_ci`) |
 | **Frontend & UI** | Blade Templates, CSS Design Tokens (Light & Dark Mode WCAG AA), Alpine.js 3 |
-| **Tipografi** | `Newsreader` (Display Serif), `Plus Jakarta Sans` (UI Sans), `JetBrains Mono` (`tabular-nums`) |
+| **Tipografi** | `Newsreader` (Display Serif), `Plus Jakarta Sans` (UI Sans & angka tabular ramah baca) |
 | **Ikon & Animasi** | Phosphor Icons (`@phosphor-icons/web`), GSAP 3 + ScrollTrigger, Anime.js |
 | **Pengujian & Linter** | PHPUnit 12 (`DatabaseTransactions`), Laravel Pint (`^1.27`) |
 
@@ -83,14 +86,12 @@ Dokumen spesifikasi kebutuhan lengkap tersedia di [`docs/Dokumen_Spesifikasi_Keb
   - **Tagihan Tahap 1 (DP):** diterbitkan saat PO / MOU disepakati.
   - **Tagihan Tahap 2 (Pelunasan):** otomatis terkunci hingga Tahap 1 lunas penuh.
 - Pencatatan pembayaran dengan validasi anti-overpayment (`min:1`, `max:{sisa}`), penguncian baris transaksi (`lockForUpdate`), dan notifikasi konfirmasi pelunasan.
-- **Cetak Invoice Legal (`/invoice/{id}/cetak`):** memuat kop resmi PT Cahaya Binar Berlian (SK Kemenkumham + NIB) dan stempel status dinamis (**LUNAS** / **BELUM LUNAS**).
-- **Cetak Lembar Rincian Produksi Atelier (`/penjualan/{id}/cetak`):** format cetak A4 khusus tim potong dan jahit workshop.
+- **Cetak Invoice (`/invoice/{id}/cetak`):** memuat kop alamat resmi PT Cahaya Binar Berlian dan stempel status dinamis (**LUNAS** / **BELUM LUNAS**).
 - **Hapus Transaksi Penjualan (Admin):** dilindungi konfirmasi modal dan guard integritas (menolak penghapusan pesanan yang sudah memiliki pembayaran tercatat atau berstatus `TERKIRIM`).
 
-### 5. Pengadaan Bahan Baku (`/pembelian`)
-- Pencatatan pembelian kain dan aksesoris dari supplier dengan penyimpanan *snapshot* harga riil saat transaksi (`harga_satuan_saat_transaksi`).
-- Mendukung modal tambah cepat **Supplier** dan **Bahan Baku** langsung dari form `/pembelian/create`.
-- Cetak bukti transaksi pembelian dan fitur hapus transaksi khusus Admin.
+### 5. Pengadaan Bahan Baku (`/pembelian`, khusus Owner)
+- Pencatatan pembelian kain dan aksesoris dari supplier beserta **upload gambar bukti faktur/nota supplier** (JPG/PNG/WEBP hingga 4 MB, dengan pratinjau langsung dan lightbox perbesar).
+- Mendukung modal tambah cepat **Supplier** dan **Bahan Baku** langsung dari form `/pembelian/create`, fitur pencarian, urutan data terbaru (`DESC`), cetak bukti pembelian, dan hapus transaksi khusus Owner.
 
 ### 6. Data Master Terpadu (`/master/*`)
 - **Master Pelanggan (`/master/pelanggan`):** kelola data instansi, rumah sakit, perusahaan, dan pelanggan individu.
@@ -110,8 +111,8 @@ Dokumen spesifikasi kebutuhan lengkap tersedia di [`docs/Dokumen_Spesifikasi_Keb
 |---|---|---|
 | **BR-01** | Model bisnis *Make-to-Order* | Master bahan baku tidak menyimpan stok gudang; pengadaan dicatat per kebutuhan produksi. |
 | **BR-02** | Penomoran dokumen otomatis | Format otomatis `PJ-YYYYMM-NNN`, `PB-YYYYMM-NNN`, `INV-DP-...`, `INV-LN-...`, `PL-NNN`, `SP-NNN`, `BB-NNN`. |
-| **BR-03** | Penagihan 2 termin berurutan | Setiap pesanan membuat Invoice DP dan Invoice Pelunasan. **Tahap 2 terkunci** di UI maupun backend hingga Tahap 1 lunas penuh (`Rp 0`). |
-| **BR-04** | Guard status pengiriman | Status pesanan hanya dapat diubah ke `TERKIRIM` jika seluruh invoice sudah berstatus `LUNAS`. |
+| **BR-03** | Penagihan 2 termin berurutan & status terpisah | Setiap pesanan menerbitkan Invoice DP dan Invoice Pelunasan. **Tahap 2 terkunci** hingga Tahap 1 lunas. Status bayar (`BELUM_BAYAR`, `DP_LUNAS`, `LUNAS`) dipisahkan dari status kirim (`BELUM_KIRIM`, `TERKIRIM`) agar pesanan yang sudah terkirim namun belum lunas tetap tercatat pada piutang. |
+| **BR-04** | Syarat pengiriman & jatuh tempo 14 hari kerja | Pesanan dapat ditandai `TERKIRIM` setelah **Tagihan Tahap 1 (DP) lunas**. Tanggal kirim (`tgl_kirim`) disimpan, dan jatuh tempo Invoice Pelunasan otomatis diatur **14 hari kerja** setelah tanggal kirim (tetap dapat disesuaikan per klien). |
 | **BR-05** | Validasi anti-overpayment | Nominal pembayaran wajib `>= Rp 1` dan `<= sisa tagihan` dengan proteksi konkurensi `DB::transaction` + `lockForUpdate()`. |
 | **BR-06** | Snapshot harga pembelian | Perubahan harga referensi di Master Bahan Baku tidak mengubah riwayat harga transaksi pembelian lama. |
 
@@ -162,12 +163,13 @@ Skema relasional di [`database/sql/orinamia.sql`](database/sql/orinamia.sql) ter
 
 | Modul / Aksi | Admin (`admin`) | Owner (`owner`) |
 |---|---|---|
-| Dashboard & Monitoring Piutang | Baca | Baca |
-| Lihat Daftar & Detail Penjualan / Pembelian | Ya | Ya |
-| Buat Pesanan, Catat Pembayaran, Tandai Terkirim | Ya | Tidak |
-| Hapus Pesanan / Pembelian (dengan guard) | Ya | Tidak |
-| Cetak Invoice, Lembar Produksi, & Laporan | Ya | Ya |
-| Kelola Data Master (Pelanggan, Supplier, Bahan) | Penuh (CRUD) | Tidak |
+| Dashboard & Monitoring Piutang | Baca (Penjualan & Piutang) | Baca Penuh (termasuk Pembelian) |
+| Penjualan (Buat Pesanan, Catat DP/Pelunasan, Kirim, Hapus) | Penuh (CRUD) | Baca Saja (Read Only) + Cetak Invoice |
+| Pembelian Bahan Baku (Catat, Upload Foto Faktur, Cetak, Hapus) | Tidak | Penuh (CRUD) |
+| Data Master Pelanggan (`/master/pelanggan`) | Penuh (CRUD) | Tidak |
+| Data Master Supplier & Bahan Baku (`/master/supplier`, `/master/bahan`) | Tidak | Penuh (CRUD) |
+| Laporan Penjualan & Monitoring Piutang | Lihat, Cari, & Cetak | Lihat, Cari, & Cetak |
+| Laporan Pembelian Bahan Baku | Tidak | Lihat, Cari, & Cetak |
 | Kelola Akun Pengguna (`/akun`) | Tidak | Penuh (CRUD Admin & Owner) |
 
 ### Kredensial Akun Default (Data Awal SQL)
@@ -220,6 +222,7 @@ QUEUE_CONNECTION=sync
 ```bash
 mysql -u root -p orinamia < database/sql/orinamia.sql
 ```
+*(Jika database `orinamia` sudah pernah diimpor dari versi sebelumnya, jalankan script migrasi [`database/sql/migration_split_status_kirim.sql`](database/sql/migration_split_status_kirim.sql) melalui phpMyAdmin atau MySQL CLI.)*
 
 ### 5. Jalankan Aplikasi
 ```bash
@@ -264,7 +267,7 @@ php vendor/laravel/pint/builds/pint --test
 php artisan view:clear
 ```
 
-Status verifikasi terkini: **21 tests, 211 assertions lulus** dan **Laravel Pint passed**.
+Status verifikasi terkini: **22 tests, 288 assertions lulus** dan **Laravel Pint passed**.
 
 ---
 

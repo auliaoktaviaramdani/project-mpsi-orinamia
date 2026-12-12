@@ -2,20 +2,25 @@
 @section('title', $penjualan->no_jual . ' - Detail Pesanan')
 
 @php
+  use App\Models\Penjualan;
   use App\Support\Fmt;
   $invoiceDP = $penjualan->invoiceDP;
   $invoiceLN = $penjualan->invoicePelunasan;
 
   $hasPayments = (float) $penjualan->paid > 0
       || $penjualan->invoices->contains(fn ($inv) => $inv->pembayarans->isNotEmpty());
-  $canDelete = $penjualan->status !== 'TERKIRIM' && ! $hasPayments;
-  $dpSudahLunas = ! $invoiceDP || ($invoiceDP->status === 'LUNAS' && round($invoiceDP->sisaTagihan(), 2) <= 0);
+  $isTerkirim = $penjualan->isTerkirim();
+  $canDelete = ! $isTerkirim && ! $hasPayments;
+  $dpSudahLunas = $penjualan->isDpLunas();
+  $canShip = $penjualan->canBeShipped();
+
+  $defaultTglKirim = now()->toDateString();
+  $defaultLnDue = Penjualan::defaultPelunasanDueDate($defaultTglKirim, 14);
 
   $badgeClass = match($penjualan->status) {
     'BELUM_BAYAR' => 'badge-belum',
     'DP_LUNAS'   => 'badge-dp',
     'LUNAS'      => 'badge-lunas',
-    'TERKIRIM'   => 'badge-kirim',
     default      => 'badge-belum',
   };
   $badgeLabel = $penjualan->status_label;
@@ -28,12 +33,31 @@
   showDeleteModal: false,
   showLockInfo: false,
   isSubmittingPay: false,
+  isSubmittingKirim: false,
   payType: '',
   payInvoiceId: null,
   payMax: 0,
   payRoute: '',
   payTanggal: '{{ now()->toDateString() }}',
   payJumlah: 0,
+  kirimTanggal: '{{ $defaultTglKirim }}',
+  kirimLnDue: '{{ $defaultLnDue }}',
+  addWorkdays(dateStr, days) {
+    if (!dateStr) return '';
+    const parts = dateStr.split('-').map(Number);
+    if (parts.length !== 3) return dateStr;
+    const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+    let added = 0;
+    while (added < days) {
+      d.setUTCDate(d.getUTCDate() + 1);
+      const day = d.getUTCDay();
+      if (day !== 0 && day !== 6) added++;
+    }
+    return d.toISOString().slice(0, 10);
+  },
+  syncPelunasanDue() {
+    this.kirimLnDue = this.addWorkdays(this.kirimTanggal, 14);
+  },
   openPay(type, invoiceId, max, route) {
     this.payType = type; this.payInvoiceId = invoiceId;
     this.payMax = Number(max); this.payRoute = route;
@@ -50,19 +74,33 @@
       Daftar Pesanan
     </a>
     <div>
-      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
         <h1 class="font-num" style="font-size:1.5rem;font-weight:700;">{{ $penjualan->no_jual }}</h1>
         <span id="order-status-badge" class="{{ $badgeClass }}" style="padding:4px 12px;border-radius:6px;font-size:0.75rem;font-weight:700;">{{ $badgeLabel }}</span>
+        @if($isTerkirim)
+        <span id="order-shipping-badge" class="badge-kirim" style="padding:4px 11px;border-radius:6px;font-size:0.75rem;font-weight:700;display:inline-flex;align-items:center;gap:5px;">
+          <i class="ph ph-truck" aria-hidden="true"></i>
+          Terkirim{{ $penjualan->tgl_kirim ? ' (' . Fmt::tglPendek($penjualan->tgl_kirim) . ')' : '' }}
+        </span>
+        @else
+        <span id="order-shipping-badge" style="padding:4px 11px;border-radius:6px;font-size:0.75rem;font-weight:600;background:var(--tint);color:var(--muted);border:1px solid var(--border);display:inline-flex;align-items:center;gap:5px;">
+          <i class="ph ph-package" aria-hidden="true"></i>
+          Belum Dikirim
+        </span>
+        @endif
       </div>
       <p style="font-size:0.8125rem;color:var(--muted);margin-top:4px;">
         <strong style="color:var(--text);">{{ $penjualan->pelanggan->nama }}</strong> ({{ $penjualan->pelanggan->no_pelanggan }})
         &bull; {{ Fmt::tgl($penjualan->tgl_jual) }}
+        @if($penjualan->tgl_kirim)
+        &bull; Dikirim: <strong style="color:var(--text);">{{ Fmt::tglPendek($penjualan->tgl_kirim) }}</strong>
+        @endif
         &bull; Pencatat: {{ $penjualan->user->name }}
       </p>
     </div>
   </div>
 
-  <!-- Action Toolbar (DEF-12 Cetak Lembar Produksi + DEF-13 Hapus Pesanan) -->
+  <!-- Action Toolbar -->
   <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
     <a href="{{ route('penjualan.cetak', $penjualan) }}" target="_blank" class="btn-outline" id="btn-cetak-produksi">
       <i class="ph ph-printer" aria-hidden="true"></i>
@@ -107,7 +145,7 @@
           </div>
           <p style="font-size:0.78rem;color:var(--muted);line-height:1.6;">
             Pesanan <strong class="font-num" style="color:var(--text);">{{ $penjualan->no_jual }}</strong> tidak dapat dihapus karena
-            @if($penjualan->status === 'TERKIRIM')
+            @if($isTerkirim)
               sudah berstatus <strong style="color:var(--text);">Terkirim</strong>
             @else
               sudah memiliki pembayaran tercatat sebesar <strong class="font-num" style="color:var(--success);">{{ Fmt::rp($penjualan->paid) }}</strong>
@@ -297,10 +335,15 @@
         <i class="ph ph-lock-simple" aria-hidden="true"></i>
         <span>Menunggu pelunasan Tagihan Tahap 1 (Uang Muka / DP) terlebih dahulu</span>
       </div>
+      @elseif($invoiceLN->status !== 'LUNAS' && $isTerkirim)
+      <div style="font-size:0.75rem;color:var(--info);margin-bottom:12px;display:flex;align-items:center;gap:6px;">
+        <i class="ph ph-truck" aria-hidden="true"></i>
+        <span>Barang dikirim {{ Fmt::tglPendek($penjualan->tgl_kirim) }}. Jatuh tempo pelunasan: <strong class="font-num">{{ Fmt::tglPendek($invoiceLN->jatuh_tempo) }}</strong>.</span>
+      </div>
       @elseif($invoiceLN->status !== 'LUNAS' && $invoiceLN->pembayarans->isEmpty())
       <div style="font-size:0.75rem;color:var(--danger);margin-bottom:12px;display:flex;align-items:center;gap:6px;">
         <i class="ph ph-clock" aria-hidden="true"></i>
-        <span>Menunggu pembayaran pelunasan</span>
+        <span>Menunggu pengiriman barang &amp; pembayaran pelunasan (maks 14 hari kerja pasca kirim)</span>
       </div>
       @endif
 
@@ -336,7 +379,7 @@
 
   </div>
 
-  <!-- Pengiriman / Tandai Terkirim (BR-04 / DEF-10) -->
+  <!-- Pengiriman / Tandai Terkirim (BR-04: syarat cukup DP Lunas, simpan tgl_kirim + jatuh tempo pelunasan 14 hari kerja) -->
   @can('admin')
   <div class="panel" style="padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
     <div style="display:flex;align-items:center;gap:12px;">
@@ -346,25 +389,30 @@
       <div>
         <div style="font-size:0.875rem;font-weight:700;">Pengiriman Pesanan ke Pelanggan</div>
         <div style="font-size:0.8rem;color:var(--muted);margin-top:2px;">
-          @if($penjualan->status === 'LUNAS')
-            Seluruh tagihan telah lunas. Tandai pesanan sebagai terkirim setelah barang diserahkan ke pelanggan.
-          @elseif($penjualan->status === 'TERKIRIM')
-            Pesanan ini telah ditandai sebagai terkirim secara permanen.
+          @if($isTerkirim)
+            Barang telah dikirim pada <strong class="font-num" style="color:var(--text);">{{ Fmt::tgl($penjualan->tgl_kirim) }}</strong>.
+            @if((float) $penjualan->balance_due > 0)
+              Sisa piutang <strong class="font-num" style="color:var(--danger);">{{ Fmt::rp($penjualan->balance_due) }}</strong> tetap terpantau hingga pelunasan selesai.
+            @else
+              Seluruh kewajiban pembayaran juga telah lunas.
+            @endif
+          @elseif($canShip)
+            Tagihan Tahap 1 (DP) sudah lunas. Tandai terkirim setelah produksi dan QC selesai untuk mencatat tanggal kirim serta jatuh tempo pelunasan (14 hari kerja, fleksibel per klien).
           @else
-            Tombol dikunci (BR-04): status hanya dapat diubah menjadi Terkirim setelah seluruh invoice lunas (Rp 0 piutang).
+            Pengiriman baru dapat dicatat setelah Tagihan Tahap 1 (Uang Muka / DP) berstatus Lunas.
           @endif
         </div>
       </div>
     </div>
-    @if($penjualan->status === 'LUNAS')
+    @if($canShip)
     <button type="button" class="btn-primary" id="btn-terkirim" @click="showTerkirimModal = true">
       <i class="ph ph-paper-plane-tilt" aria-hidden="true"></i>
       Tandai Terkirim
     </button>
-    @elseif($penjualan->status === 'TERKIRIM')
+    @elseif($isTerkirim)
     <span class="badge-kirim" style="padding:6px 14px;border-radius:8px;font-size:0.8rem;font-weight:700;display:inline-flex;align-items:center;gap:6px;">
       <i class="ph ph-check-circle" aria-hidden="true"></i>
-      Sudah Terkirim
+      Terkirim ({{ Fmt::tglPendek($penjualan->tgl_kirim) }})
     </span>
     @else
     <button type="button" class="btn-outline" id="btn-terkirim-locked" disabled>
@@ -378,91 +426,153 @@
 </div>
 
 @can('admin')
-<!-- Modal Pembayaran (DEF-09: step="any" allows both Rp 875.000 and Rp 99 without HTML5 step error) -->
+<!-- Modal Pembayaran (Polished Payment Entry with Live Formatted Rupiah & Clean Spacing) -->
 <div x-show="showPayModal" x-cloak x-transition class="modal-overlay"
      @click.self="showPayModal = false"
      @keydown.escape.window="showPayModal = false"
      role="dialog" aria-modal="true" aria-label="Catat Pembayaran" id="modal-pembayaran">
-  <div class="modal-box" @click.stop>
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-      <h2 style="font-weight:700;font-size:1.1rem;">
-        Catat Pembayaran <span x-text="payType === 'DP' ? 'Invoice DP' : 'Invoice Pelunasan'"></span>
-      </h2>
+  <div class="modal-box" @click.stop style="max-width:460px;padding:24px 26px;">
+    <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:16px;">
+      <div style="display:flex;align-items:center;gap:11px;">
+        <div style="width:42px;height:42px;border-radius:10px;background:var(--tint);color:var(--accent);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0;">
+          <i class="ph-duotone ph-wallet" aria-hidden="true"></i>
+        </div>
+        <div>
+          <h2 style="font-weight:700;font-size:1.08rem;color:var(--text);">
+            Catat Pembayaran <span x-text="payType === 'DP' ? 'DP' : 'Pelunasan'"></span>
+          </h2>
+          <p style="font-size:0.8rem;color:var(--muted);margin-top:2px;">
+            Sisa tagihan aktif:
+            <strong class="font-num" style="color:var(--accent);" x-text="'Rp ' + Math.round(payMax).toLocaleString('id-ID')"></strong>
+          </p>
+        </div>
+      </div>
       <button type="button" @click="showPayModal = false" aria-label="Tutup modal pembayaran"
-              style="background:none;border:none;cursor:pointer;color:var(--muted);width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;">
+              style="background:none;border:none;cursor:pointer;color:var(--muted);width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;">
         <i class="ph ph-x" style="font-size:1.1rem;" aria-hidden="true"></i>
       </button>
     </div>
-    <p style="font-size:0.8125rem;color:var(--muted);margin-bottom:20px;">
-      Sisa tagihan aktif:
-      <span class="font-num" style="font-weight:700;color:var(--accent);" x-text="'Rp ' + Math.round(payMax).toLocaleString('id-ID')"></span>
-    </p>
 
     <form :action="payRoute" method="POST" @submit="isSubmittingPay = true">
       @csrf
-      <div style="margin-bottom:14px;">
+      <div style="margin-bottom:16px;">
         <label class="form-label" for="pay-tanggal">Tanggal Pembayaran <span style="color:var(--danger);">*</span></label>
         <input type="date" id="pay-tanggal" name="tanggal" class="form-input font-num" required x-model="payTanggal">
       </div>
-      <div style="margin-bottom:18px;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;">
-          <label class="form-label" for="pay-jumlah" style="margin-bottom:0;">Jumlah Dibayar (Rp) <span style="color:var(--danger);">*</span></label>
-          <button type="button" @click="payJumlah = payMax"
-                  style="background:var(--tint);color:var(--accent);border:1px solid var(--border);border-radius:6px;padding:3px 9px;font-size:0.7rem;font-weight:700;cursor:pointer;transition:transform 160ms var(--ease-out), border-color 160ms ease;"
-                  x-show="Number(payJumlah) !== payMax">
-            Isi Penuh Sisa
-          </button>
-        </div>
-        <input type="number" id="pay-jumlah" name="jumlah" class="form-input font-num"
-               required min="1" :max="payMax" step="any"
-               x-model.number="payJumlah"
-               :placeholder="'Maks Rp ' + Math.round(payMax).toLocaleString('id-ID')">
 
-        <!-- Live Settlement Preview Feedback -->
-        <div style="margin-top:10px;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--tint);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:0.78rem;transition:background-color 220ms ease, border-color 220ms ease;"
-             :style="Number(payJumlah) >= payMax && Number(payJumlah) <= payMax ? 'background:var(--success-bg);border-color:var(--success-border);color:var(--success);' : (Number(payJumlah) > payMax || Number(payJumlah) < 1 ? 'background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger);' : '')">
-          <span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;">
-            <i :class="Number(payJumlah) === payMax ? 'ph-duotone ph-seal-check' : (Number(payJumlah) > payMax || Number(payJumlah) < 1 ? 'ph ph-warning-circle' : 'ph ph-coins')" style="font-size:1.05rem;" aria-hidden="true"></i>
-            <span x-text="Number(payJumlah) === payMax ? 'Tagihan ini akan langsung LUNAS' : (Number(payJumlah) > payMax ? 'Nominal melebihi sisa tagihan' : (Number(payJumlah) < 1 ? 'Minimal pembayaran Rp 1' : 'Sisa setelah bayar'))"></span>
-          </span>
-          <strong class="font-num" x-show="Number(payJumlah) >= 1 && Number(payJumlah) <= payMax"
+      <div style="margin-bottom:16px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;flex-wrap:wrap;">
+          <label class="form-label" for="pay-jumlah" style="margin-bottom:0;">Nominal Dibayar <span style="color:var(--danger);">*</span></label>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button type="button" @click="payJumlah = Math.max(1, Math.round(payMax / 2))"
+                    x-show="payMax >= 2"
+                    style="background:var(--bg);color:var(--muted);border:1px solid var(--border);border-radius:6px;padding:3px 9px;font-size:0.72rem;font-weight:600;cursor:pointer;">
+              50%
+            </button>
+            <button type="button" @click="payJumlah = payMax"
+                    style="background:var(--tint);color:var(--accent);border:1px solid var(--border);border-radius:6px;padding:3px 9px;font-size:0.72rem;font-weight:700;cursor:pointer;">
+              Bayar Penuh
+            </button>
+          </div>
+        </div>
+
+        <div style="position:relative;display:flex;align-items:center;">
+          <span style="position:absolute;left:14px;font-size:0.875rem;font-weight:700;color:var(--muted);pointer-events:none;">Rp</span>
+          <input type="number" id="pay-jumlah" name="jumlah" class="form-input font-num no-spinner"
+                 style="padding-left:42px;font-size:1.05rem;font-weight:700;"
+                 required min="1" :max="payMax" step="any"
+                 x-model.number="payJumlah"
+                 :placeholder="Math.round(payMax).toString()">
+        </div>
+
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;font-size:0.76rem;color:var(--muted);">
+          <span>Nominal terbaca:</span>
+          <strong class="font-num" style="color:var(--text);font-size:0.85rem;"
+                  x-text="'Rp ' + (Number(payJumlah) > 0 ? Math.round(Number(payJumlah)).toLocaleString('id-ID') : '0')"></strong>
+        </div>
+      </div>
+
+      <!-- Live Settlement Summary Box -->
+      <div style="margin-bottom:22px;padding:12px 14px;border-radius:10px;border:1px solid var(--border);background:var(--tint);display:flex;align-items:center;justify-content:space-between;gap:12px;transition:background-color 200ms ease, border-color 200ms ease;"
+           :style="Number(payJumlah) === payMax ? 'background:var(--success-bg);border-color:var(--success-border);color:var(--success);' : (Number(payJumlah) > payMax || Number(payJumlah) < 1 ? 'background:var(--danger-bg);border-color:var(--danger-border);color:var(--danger);' : '')">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+          <i :class="Number(payJumlah) === payMax ? 'ph-duotone ph-seal-check' : (Number(payJumlah) > payMax || Number(payJumlah) < 1 ? 'ph ph-warning-circle' : 'ph ph-coins')"
+             style="font-size:1.2rem;flex-shrink:0;" aria-hidden="true"></i>
+          <div style="font-size:0.8rem;font-weight:600;line-height:1.35;"
+               x-text="Number(payJumlah) === payMax ? 'Tagihan ini akan langsung lunas' : (Number(payJumlah) > payMax ? 'Nominal melebihi sisa tagihan' : (Number(payJumlah) < 1 ? 'Minimal pembayaran Rp 1' : 'Pembayaran sebagian (cicilan)'))"></div>
+        </div>
+        <div x-show="Number(payJumlah) >= 1 && Number(payJumlah) <= payMax" style="text-align:right;flex-shrink:0;">
+          <div style="font-size:0.68rem;opacity:0.8;">Sisa tagihan</div>
+          <strong class="font-num" style="font-size:0.85rem;"
                   x-text="'Rp ' + Math.max(0, Math.round(payMax - (Number(payJumlah) || 0))).toLocaleString('id-ID')"></strong>
         </div>
       </div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;">
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;padding-top:14px;border-top:1px solid var(--border);">
         <button type="button" class="btn-outline" @click="showPayModal = false" id="btn-batal-bayar" :disabled="isSubmittingPay">Batal</button>
-        <button type="submit" class="btn-primary" id="btn-konfirmasi-bayar" :disabled="isSubmittingPay">
+        <button type="submit" class="btn-primary" id="btn-konfirmasi-bayar" :disabled="isSubmittingPay || Number(payJumlah) < 1 || Number(payJumlah) > payMax">
           <i :class="isSubmittingPay ? 'ph ph-spinner-gap spin' : 'ph ph-check'" aria-hidden="true"></i>
-          <span x-text="isSubmittingPay ? 'Menyimpan...' : 'Konfirmasi Pembayaran'"></span>
+          <span x-text="isSubmittingPay ? 'Menyimpan...' : 'Simpan Pembayaran'"></span>
         </button>
       </div>
     </form>
   </div>
 </div>
 
-<!-- Modal Konfirmasi Terkirim -->
+<!-- Modal Konfirmasi Terkirim (Tanggal Kirim + Jatuh Tempo Pelunasan 14 Hari Kerja) -->
 <div x-show="showTerkirimModal" x-cloak x-transition class="modal-overlay"
      @click.self="showTerkirimModal = false"
      @keydown.escape.window="showTerkirimModal = false"
-     role="dialog" aria-modal="true" aria-label="Konfirmasi Pengiriman Pesanan">
-  <div class="modal-box" @click.stop style="max-width:420px;">
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-      <div style="width:40px;height:40px;border-radius:8px;background:var(--info-bg);color:var(--info);display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0;">
-        <i class="ph-duotone ph-truck" aria-hidden="true"></i>
+     role="dialog" aria-modal="true" aria-label="Konfirmasi Pengiriman Pesanan" id="modal-terkirim">
+  <div class="modal-box" @click.stop style="max-width:460px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="width:40px;height:40px;border-radius:8px;background:var(--info-bg);color:var(--info);display:flex;align-items:center;justify-content:center;font-size:1.25rem;flex-shrink:0;">
+          <i class="ph-duotone ph-truck" aria-hidden="true"></i>
+        </div>
+        <h2 style="font-size:1.05rem;font-weight:700;">Catat Pengiriman Pesanan</h2>
       </div>
-      <h2 style="font-size:1.05rem;font-weight:700;">Tandai Pesanan Terkirim</h2>
+      <button type="button" @click="showTerkirimModal = false" aria-label="Tutup modal pengiriman"
+              style="background:none;border:none;cursor:pointer;color:var(--muted);width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;">
+        <i class="ph ph-x" style="font-size:1.1rem;" aria-hidden="true"></i>
+      </button>
     </div>
-    <p style="font-size:0.85rem;color:var(--muted);line-height:1.55;margin-bottom:20px;">
-      Konfirmasi bahwa pesanan <strong class="font-num" style="color:var(--text);">{{ $penjualan->no_jual }}</strong> telah diserahkan ke pelanggan. Status <strong style="color:var(--text);">TERKIRIM</strong> bersifat permanen.
+    <p style="font-size:0.83rem;color:var(--muted);line-height:1.55;margin-bottom:16px;">
+      Konfirmasi pengiriman pesanan <strong class="font-num" style="color:var(--text);">{{ $penjualan->no_jual }}</strong> ke pelanggan. Status kirim terpisah dari status pembayaran sehingga sisa piutang tetap tercatat sampai lunas.
     </p>
-    <form action="{{ route('penjualan.terkirim', $penjualan) }}" method="POST" style="display:flex;justify-content:flex-end;gap:10px;">
+    <form action="{{ route('penjualan.terkirim', $penjualan) }}" method="POST" @submit="isSubmittingKirim = true">
       @csrf
       @method('PATCH')
-      <button type="button" class="btn-outline" @click="showTerkirimModal = false">Batal</button>
-      <button type="submit" class="btn-primary" id="btn-konfirmasi-terkirim">
-        <i class="ph ph-check" aria-hidden="true"></i>
-        Ya, Tandai Terkirim
-      </button>
+      <div style="margin-bottom:14px;">
+        <label class="form-label" for="kirim-tgl">Tanggal Pengiriman <span style="color:var(--danger);">*</span></label>
+        <input type="date" id="kirim-tgl" name="tgl_kirim" class="form-input font-num" required
+               x-model="kirimTanggal" @change="syncPelunasanDue()">
+      </div>
+
+      @if($invoiceLN && $invoiceLN->status !== 'LUNAS')
+      <div style="margin-bottom:18px;padding:12px 14px;border-radius:8px;background:var(--tint);border:1px solid var(--border);">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+          <label class="form-label" for="kirim-ln-jatuh-tempo" style="margin-bottom:0;">Jatuh Tempo Pelunasan <span style="color:var(--danger);">*</span></label>
+          <button type="button" @click="syncPelunasanDue()"
+                  style="background:var(--card);color:var(--accent);border:1px solid var(--border);border-radius:6px;padding:3px 8px;font-size:0.7rem;font-weight:700;cursor:pointer;">
+            Reset +14 Hari Kerja
+          </button>
+        </div>
+        <input type="date" id="kirim-ln-jatuh-tempo" name="ln_jatuh_tempo" class="form-input font-num" required
+               x-model="kirimLnDue" :min="kirimTanggal">
+        <p style="font-size:0.74rem;color:var(--muted);margin-top:6px;line-height:1.45;">
+          Otomatis dihitung 14 hari kerja (Senin sampai Jumat) setelah tanggal kirim. Dapat diubah sesuai kesepakatan masing-masing klien.
+        </p>
+      </div>
+      @endif
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;">
+        <button type="button" class="btn-outline" @click="showTerkirimModal = false" :disabled="isSubmittingKirim">Batal</button>
+        <button type="submit" class="btn-primary" id="btn-konfirmasi-terkirim" :disabled="isSubmittingKirim">
+          <i :class="isSubmittingKirim ? 'ph ph-spinner-gap spin' : 'ph ph-check'" aria-hidden="true"></i>
+          <span x-text="isSubmittingKirim ? 'Menyimpan...' : 'Ya, Tandai Terkirim'"></span>
+        </button>
+      </div>
     </form>
   </div>
 </div>

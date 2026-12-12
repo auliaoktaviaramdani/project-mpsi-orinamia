@@ -29,7 +29,7 @@
         <i class="ph ph-printer" style="font-size:1.05rem;" aria-hidden="true"></i>
         Cetak Bukti
       </a>
-      @can('admin')
+      @can('owner')
       <a href="{{ route('pembelian.edit', $pembelian) }}" class="btn-outline" id="btn-edit-pembelian">
         <i class="ph ph-pencil-simple" aria-hidden="true"></i>
         Edit
@@ -88,14 +88,14 @@
     @else
       <p style="font-size:0.8375rem;color:var(--muted);">
         Belum ada bukti faktur yang diunggah.
-        @can('admin')
+        @can('owner')
         <a href="{{ route('pembelian.edit', $pembelian) }}" style="color:var(--accent);font-weight:600;">Unggah sekarang</a>
         @endcan
       </p>
     @endif
   </div>
 
-  @can('admin')
+  @can('owner')
   <!-- Modal Konfirmasi Hapus Pembelian (DEF-13) -->
   <div x-show="showDeleteModal" x-cloak class="modal-overlay" @click.self="showDeleteModal = false" @keydown.escape.window="showDeleteModal = false" role="dialog" aria-modal="true" aria-label="Konfirmasi Hapus Pembelian">
     <div class="modal-box" @click.stop style="max-width:420px;">

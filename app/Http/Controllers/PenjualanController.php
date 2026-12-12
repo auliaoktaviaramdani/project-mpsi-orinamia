@@ -7,6 +7,7 @@ use App\Models\DetailPenjualan;
 use App\Models\Invoice;
 use App\Models\Pelanggan;
 use App\Models\Penjualan;
+use App\Support\Fmt;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -54,7 +55,7 @@ class PenjualanController extends Controller
             'BELUM_BAYAR' => (int) ($rawCounts['BELUM_BAYAR'] ?? 0),
             'DP_LUNAS' => (int) ($rawCounts['DP_LUNAS'] ?? 0),
             'LUNAS' => (int) ($rawCounts['LUNAS'] ?? 0),
-            'TERKIRIM' => (int) ($rawCounts['TERKIRIM'] ?? 0),
+            'TERKIRIM' => Penjualan::where('status_kirim', 'TERKIRIM')->count(),
         ];
 
         return view('penjualan.index', compact('penjualans', 'pelanggans', 'status', 'search', 'statusCounts'));
@@ -71,7 +72,7 @@ class PenjualanController extends Controller
     }
 
     /**
-     * Cetak Lembar Rincian Pesanan untuk tim potong & jahit produksi atelier (FR-INV-02 / DEF-12)
+     * Cetak Lembar Rincian Pesanan
      */
     public function cetak(Penjualan $penjualan)
     {
@@ -129,6 +130,8 @@ class PenjualanController extends Controller
                 'paid' => 0,
                 'balance_due' => $total,
                 'status' => 'BELUM_BAYAR',
+                'status_kirim' => 'BELUM_KIRIM',
+                'tgl_kirim' => null,
             ]);
 
             foreach ($validated['items'] as $item) {
@@ -197,21 +200,26 @@ class PenjualanController extends Controller
     }
 
     /**
-     * Guard BR-04: Status TERKIRIM hanya diizinkan bila seluruh invoice LUNAS dan sisa piutang Rp 0.
+     * Guard BR-04 (Proses Bisnis Orinamia):
+     * Pengiriman (TERKIRIM) diizinkan setelah Tagihan Tahap 1 (DP) lunas.
+     * Tanggal kirim disimpan pada pesanan dan jatuh tempo Invoice Pelunasan otomatis dihitung
+     * 14 hari kerja setelah tanggal kirim (tetap dapat disesuaikan per klien oleh admin).
      */
     private function guardAndMarkTerkirim(Request $request, Penjualan $penjualan)
     {
         $penjualan->load('invoices.pembayarans');
 
-        $allInvoicesPaid = $penjualan->invoices->isNotEmpty()
-            && $penjualan->invoices->every(fn (Invoice $inv) => $inv->status === 'LUNAS' && $inv->sisaTagihan() <= 0);
+        if ($penjualan->isTerkirim()) {
+            $message = 'Pesanan ini sudah ditandai TERKIRIM pada '.Fmt::tglPendek($penjualan->tgl_kirim).'.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $message], 422);
+            }
 
-        $isFullyPaid = $penjualan->status === 'LUNAS'
-            && (float) $penjualan->balance_due <= 0
-            && $allInvoicesPaid;
+            return back()->with('error', $message);
+        }
 
-        if (! $isFullyPaid) {
-            $message = 'Pesanan tidak dapat ditandai TERKIRIM karena pembayaran belum lunas sepenuhnya (status saat ini: '.$penjualan->status_label.').';
+        if (! $penjualan->isDpLunas()) {
+            $message = 'Pesanan tidak dapat ditandai TERKIRIM sebelum Tagihan Tahap 1 (DP) lunas (status saat ini: '.$penjualan->status_label.').';
 
             if ($request->expectsJson()) {
                 return response()->json(['message' => $message], 422);
@@ -220,18 +228,53 @@ class PenjualanController extends Controller
             return back()->with('error', $message);
         }
 
-        $penjualan->update(['status' => 'TERKIRIM']);
+        $validated = $request->validate([
+            'tgl_kirim' => ['nullable', 'date'],
+            'ln_jatuh_tempo' => ['nullable', 'date', 'after_or_equal:tgl_kirim'],
+        ], [
+            'ln_jatuh_tempo.after_or_equal' => 'Jatuh tempo pelunasan tidak boleh lebih awal dari tanggal pengiriman.',
+        ]);
+
+        $tglKirim = $validated['tgl_kirim'] ?? now()->toDateString();
+        $lnJatuhTempo = $validated['ln_jatuh_tempo'] ?? Penjualan::defaultPelunasanDueDate($tglKirim, 14);
+
+        $pelunasanUpdated = false;
+
+        DB::transaction(function () use ($penjualan, $tglKirim, $lnJatuhTempo, &$pelunasanUpdated) {
+            $penjualan->update([
+                'status_kirim' => 'TERKIRIM',
+                'tgl_kirim' => $tglKirim,
+            ]);
+
+            $invoiceLN = $penjualan->invoices->firstWhere('jenis', 'PELUNASAN');
+            if ($invoiceLN && $invoiceLN->status !== 'LUNAS') {
+                $invoiceLN->update(['jatuh_tempo' => $lnJatuhTempo]);
+                $pelunasanUpdated = true;
+            }
+        });
+
+        $penjualan->refresh();
+
+        $successMsg = $pelunasanUpdated
+            ? 'Pesanan ditandai TERKIRIM ('.Fmt::tglPendek($tglKirim).'). Jatuh tempo Invoice Pelunasan diatur ke '.Fmt::tglPendek($lnJatuhTempo).'.'
+            : 'Pesanan ditandai TERKIRIM pada '.Fmt::tglPendek($tglKirim).'.';
 
         if ($request->expectsJson()) {
-            return response()->json(['message' => 'Status pesanan diperbarui menjadi TERKIRIM.']);
+            return response()->json([
+                'message' => $successMsg,
+                'status' => $penjualan->status,
+                'status_kirim' => $penjualan->status_kirim,
+                'tgl_kirim' => $penjualan->tgl_kirim?->toDateString(),
+                'ln_jatuh_tempo' => $pelunasanUpdated ? $lnJatuhTempo : null,
+            ]);
         }
 
         return back()
-            ->with('success', 'Status pesanan diperbarui menjadi TERKIRIM.')
+            ->with('success', $successMsg)
             ->with('celebration', [
                 'type' => 'terkirim',
                 'title' => 'Pesanan Ditandai Terkirim',
-                'subtitle' => $penjualan->no_jual.' telah diserahkan ke pelanggan.',
+                'subtitle' => $penjualan->no_jual.' dikirim '.Fmt::tglPendek($tglKirim).($pelunasanUpdated ? ' | JT Pelunasan '.Fmt::tglPendek($lnJatuhTempo) : ''),
                 'amount' => 'TERKIRIM',
             ]);
     }
@@ -246,7 +289,7 @@ class PenjualanController extends Controller
         $hasPayments = (float) $penjualan->paid > 0
             || $penjualan->invoices->contains(fn (Invoice $inv) => $inv->pembayarans->isNotEmpty());
 
-        if ($penjualan->status === 'TERKIRIM' || $hasPayments) {
+        if ($penjualan->isTerkirim() || $hasPayments) {
             return back()->with('error', 'Pesanan tidak dapat dihapus karena sudah memiliki pembayaran tercatat atau berstatus Terkirim.');
         }
 

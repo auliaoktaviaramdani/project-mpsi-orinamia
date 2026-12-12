@@ -146,7 +146,13 @@
         <i class="ph ph-plus-circle" aria-hidden="true"></i>
         Catat Pesanan Baru
       </a>
-      <a href="{{ route('pembelian.create') }}" class="btn-outline">
+      <a href="{{ route('master.pelanggan.index') }}" class="btn-outline">
+        <i class="ph ph-address-book" aria-hidden="true"></i>
+        Data Pelanggan
+      </a>
+      @endcan
+      @can('owner')
+      <a href="{{ route('pembelian.create') }}" class="btn-primary">
         <i class="ph ph-shopping-bag" aria-hidden="true"></i>
         Catat Pembelian Bahan
       </a>

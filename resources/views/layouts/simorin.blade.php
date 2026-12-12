@@ -25,10 +25,10 @@
     }
   </script>
 
-  <!-- Fonts: Newsreader (Editorial) + Plus Jakarta Sans (UI) + JetBrains Mono (Tabular Nums) -->
+  <!-- Fonts: Newsreader (Editorial) + Plus Jakarta Sans (UI & User-Friendly Tabular Numerals) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <!-- Phosphor Icons (Regular & Duotone) -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@phosphor-icons/web@2.1.1/src/regular/style.css">
@@ -125,12 +125,21 @@
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Typography */
+    /* Typography: Clean Humanist Sans + Tabular Numerals (zero slashed zeros) */
     .font-editorial { font-family: 'Newsreader', Georgia, serif; }
     .font-num {
-      font-family: 'JetBrains Mono', monospace;
-      font-variant-numeric: tabular-nums;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      font-variant-numeric: tabular-nums lining-nums;
+      letter-spacing: -0.01em;
       white-space: nowrap;
+    }
+    input[type="number"].no-spinner::-webkit-inner-spin-button,
+    input[type="number"].no-spinner::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"].no-spinner {
+      -moz-appearance: textfield;
     }
 
     /* Surfaces (ENERGY 1 / RHYTHM 2 / MOTION 1: Calm Editorial Atelier) */
@@ -653,14 +662,15 @@
           <i class="ph ph-receipt" aria-hidden="true"></i>
           Penjualan
         </a>
+        @can('owner')
         <a href="{{ route('pembelian.index') }}"
            class="nav-pill {{ request()->routeIs('pembelian.*') ? 'nav-pill-active' : 'nav-pill-inactive' }}">
           <i class="ph ph-shopping-bag" aria-hidden="true"></i>
           Pembelian
         </a>
+        @endcan
 
-        @can('admin')
-        <!-- DEF-04: Data Master Dropdown Menu -->
+        <!-- Data Master Dropdown Menu (Admin: Pelanggan | Owner: Supplier & Bahan Baku) -->
         <div style="position:relative;" @click.outside="masterOpen = false" @keydown.escape.window="masterOpen = false">
           <button type="button"
                   id="nav-data-master"
@@ -684,6 +694,7 @@
                class="nav-dropdown-panel"
                role="menu"
                aria-label="Submenu Data Master">
+            @can('admin')
             <a href="{{ route('master.pelanggan.index') }}"
                class="nav-dropdown-item {{ request()->routeIs('master.pelanggan.*') ? 'active' : '' }}"
                role="menuitem">
@@ -693,6 +704,8 @@
                 <div style="font-size:0.7rem;font-weight:400;color:var(--muted);">Instansi, RS &amp; Mitra</div>
               </div>
             </a>
+            @endcan
+            @can('owner')
             <a href="{{ route('master.supplier.index') }}"
                class="nav-dropdown-item {{ request()->routeIs('master.supplier.*') ? 'active' : '' }}"
                role="menuitem">
@@ -708,12 +721,12 @@
               <i class="ph-duotone ph-swatches" style="font-size:1.1rem;color:var(--accent);" aria-hidden="true"></i>
               <div>
                 <div>Katalog Bahan Baku</div>
-                <div style="font-size:0.7rem;font-weight:400;color:var(--muted);">Harga Acuan MTO</div>
+                <div style="font-size:0.7rem;font-weight:400;color:var(--muted);">Daftar Kain &amp; Harga Acuan</div>
               </div>
             </a>
+            @endcan
           </div>
         </div>
-        @endcan
 
         <a href="{{ route('laporan.index') }}"
            class="nav-pill {{ request()->routeIs('laporan.*') ? 'nav-pill-active' : 'nav-pill-inactive' }}">
@@ -783,9 +796,11 @@
         <a href="{{ route('penjualan.index') }}" class="btn-outline" style="justify-content:flex-start;font-size:0.8rem;">
           <i class="ph ph-receipt" aria-hidden="true"></i> Penjualan
         </a>
+        @can('owner')
         <a href="{{ route('pembelian.index') }}" class="btn-outline" style="justify-content:flex-start;font-size:0.8rem;">
           <i class="ph ph-shopping-bag" aria-hidden="true"></i> Pembelian
         </a>
+        @endcan
         <a href="{{ route('laporan.index') }}" class="btn-outline" style="justify-content:flex-start;font-size:0.8rem;">
           <i class="ph ph-chart-line-up" aria-hidden="true"></i> Laporan
         </a>
@@ -793,14 +808,14 @@
         <a href="{{ route('master.pelanggan.index') }}" class="btn-outline" style="justify-content:flex-start;font-size:0.8rem;">
           <i class="ph ph-buildings" aria-hidden="true"></i> Pelanggan
         </a>
+        @endcan
+        @can('owner')
         <a href="{{ route('master.supplier.index') }}" class="btn-outline" style="justify-content:flex-start;font-size:0.8rem;">
           <i class="ph ph-truck" aria-hidden="true"></i> Supplier
         </a>
         <a href="{{ route('master.bahan.index') }}" class="btn-outline" style="justify-content:flex-start;font-size:0.8rem;">
           <i class="ph ph-swatches" aria-hidden="true"></i> Bahan Baku
         </a>
-        @endcan
-        @can('owner')
         <a href="{{ route('akun.index') }}" class="btn-outline" style="justify-content:flex-start;font-size:0.8rem;">
           <i class="ph ph-users" aria-hidden="true"></i> Akun
         </a>

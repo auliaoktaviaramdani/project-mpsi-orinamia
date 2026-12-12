@@ -10,8 +10,8 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        // Total piutang aktif (balance_due pada penjualan yang belum TERKIRIM)
-        $totalPiutang = Penjualan::whereIn('status', ['BELUM_BAYAR', 'DP_LUNAS', 'LUNAS'])
+        // Total piutang aktif (seluruh penjualan dengan sisa balance_due > 0, termasuk yang sudah TERKIRIM)
+        $totalPiutang = Penjualan::where('balance_due', '>', 0)
             ->sum('balance_due');
 
         $totalPenjualan = Penjualan::sum('total');

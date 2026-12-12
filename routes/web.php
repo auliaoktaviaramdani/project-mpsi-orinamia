@@ -26,15 +26,15 @@ Route::post('/login', [AuthController::class, 'login'])->name('login.post');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
 // ------------------------------------------------------------------
-// Area yang membutuhkan login (admin & owner)
+// Area yang membutuhkan login (Admin & Owner)
 // ------------------------------------------------------------------
 Route::middleware('auth')->group(function () {
 
-    // Dashboard
+    // Dashboard (Admin & Owner)
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 
     // ---------------------------------------------------------------
-    // Penjualan: index & show bisa dibaca semua user, aksi admin only
+    // Penjualan: Admin (CRUD penuh), Owner (Read Only + Cetak Invoice)
     // ---------------------------------------------------------------
     Route::get('/penjualan', [PenjualanController::class, 'index'])->name('penjualan.index');
 
@@ -47,42 +47,8 @@ Route::middleware('auth')->group(function () {
 
         // Pembayaran invoice
         Route::post('/invoice/{invoice}/bayar', [PembayaranController::class, 'store'])->name('pembayaran.store');
-    });
 
-    Route::get('/penjualan/{penjualan}', [PenjualanController::class, 'show'])->name('penjualan.show');
-    Route::get('/penjualan/{penjualan}/cetak', [PenjualanController::class, 'cetak'])->name('penjualan.cetak');
-
-    // Invoice cetak (semua user bisa cetak)
-    Route::get('/invoice/{invoice}/cetak', [InvoiceController::class, 'cetak'])->name('invoice.cetak');
-
-    // ---------------------------------------------------------------
-    // Pembelian: index & show bisa dibaca semua, create & delete admin only
-    // ---------------------------------------------------------------
-    Route::get('/pembelian', [PembelianController::class, 'index'])->name('pembelian.index');
-
-    Route::middleware('role:admin')->group(function () {
-        Route::get('/pembelian/create', [PembelianController::class, 'create'])->name('pembelian.create');
-        Route::post('/pembelian', [PembelianController::class, 'store'])->name('pembelian.store');
-        Route::get('/pembelian/{pembelian}/edit', [PembelianController::class, 'edit'])->name('pembelian.edit');
-        Route::put('/pembelian/{pembelian}', [PembelianController::class, 'update'])->name('pembelian.update');
-        Route::delete('/pembelian/{pembelian}', [PembelianController::class, 'destroy'])->name('pembelian.destroy');
-    });
-
-    Route::get('/pembelian/{pembelian}', [PembelianController::class, 'show'])->name('pembelian.show');
-    Route::get('/pembelian/{pembelian}/cetak', [PembelianController::class, 'cetak'])->name('pembelian.cetak');
-
-    // ---------------------------------------------------------------
-    // Laporan: semua user
-    // ---------------------------------------------------------------
-    Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
-    Route::get('/laporan/cetak', [LaporanController::class, 'show'])->name('laporan.show');
-
-    // ---------------------------------------------------------------
-    // Data Master: admin only
-    // ---------------------------------------------------------------
-    Route::middleware('role:admin')->group(function () {
-
-        // Pelanggan
+        // Master Data khusus Admin: Pelanggan
         Route::get('/master/pelanggan', [PelangganController::class, 'index'])->name('master.pelanggan.index');
         Route::get('/master/pelanggan/create', [PelangganController::class, 'create'])->name('master.pelanggan.create');
         Route::post('/master/pelanggan', [PelangganController::class, 'store'])->name('master.pelanggan.store');
@@ -90,8 +56,35 @@ Route::middleware('auth')->group(function () {
         Route::put('/master/pelanggan/{pelanggan}', [PelangganController::class, 'update'])->name('master.pelanggan.update');
         Route::delete('/master/pelanggan/{pelanggan}', [PelangganController::class, 'destroy'])->name('master.pelanggan.destroy');
         Route::post('/master/pelanggan/quick', [PelangganController::class, 'quickStore'])->name('master.pelanggan.quick');
+    });
 
-        // Supplier
+    Route::get('/penjualan/{penjualan}', [PenjualanController::class, 'show'])->name('penjualan.show');
+    Route::get('/penjualan/{penjualan}/cetak', [PenjualanController::class, 'cetak'])->name('penjualan.cetak');
+    Route::get('/invoice/{invoice}/cetak', [InvoiceController::class, 'cetak'])->name('invoice.cetak');
+
+    // ---------------------------------------------------------------
+    // Laporan: Admin (Penjualan & Piutang), Owner (Penjualan, Pembelian, Piutang)
+    // ---------------------------------------------------------------
+    Route::get('/laporan', [LaporanController::class, 'index'])->name('laporan.index');
+    Route::get('/laporan/cetak', [LaporanController::class, 'show'])->name('laporan.show');
+
+    // ---------------------------------------------------------------
+    // Area khusus Owner / Pimpinan:
+    // Pembelian (CRUD + Foto Faktur), Master Supplier, Master Bahan Baku, Kelola Akun
+    // ---------------------------------------------------------------
+    Route::middleware('role:owner')->group(function () {
+
+        // Pembelian Bahan Baku (termasuk Edit & Upload Foto Faktur dari dev-aulia)
+        Route::get('/pembelian', [PembelianController::class, 'index'])->name('pembelian.index');
+        Route::get('/pembelian/create', [PembelianController::class, 'create'])->name('pembelian.create');
+        Route::post('/pembelian', [PembelianController::class, 'store'])->name('pembelian.store');
+        Route::get('/pembelian/{pembelian}/edit', [PembelianController::class, 'edit'])->name('pembelian.edit');
+        Route::put('/pembelian/{pembelian}', [PembelianController::class, 'update'])->name('pembelian.update');
+        Route::get('/pembelian/{pembelian}', [PembelianController::class, 'show'])->name('pembelian.show');
+        Route::get('/pembelian/{pembelian}/cetak', [PembelianController::class, 'cetak'])->name('pembelian.cetak');
+        Route::delete('/pembelian/{pembelian}', [PembelianController::class, 'destroy'])->name('pembelian.destroy');
+
+        // Master Supplier
         Route::get('/master/supplier', [SupplierController::class, 'index'])->name('master.supplier.index');
         Route::get('/master/supplier/create', [SupplierController::class, 'create'])->name('master.supplier.create');
         Route::post('/master/supplier', [SupplierController::class, 'store'])->name('master.supplier.store');
@@ -100,7 +93,7 @@ Route::middleware('auth')->group(function () {
         Route::delete('/master/supplier/{supplier}', [SupplierController::class, 'destroy'])->name('master.supplier.destroy');
         Route::post('/master/supplier/quick', [SupplierController::class, 'quickStore'])->name('master.supplier.quick');
 
-        // Bahan Baku
+        // Master Bahan Baku
         Route::get('/master/bahan', [BahanBakuController::class, 'index'])->name('master.bahan.index');
         Route::get('/master/bahan/create', [BahanBakuController::class, 'create'])->name('master.bahan.create');
         Route::post('/master/bahan', [BahanBakuController::class, 'store'])->name('master.bahan.store');

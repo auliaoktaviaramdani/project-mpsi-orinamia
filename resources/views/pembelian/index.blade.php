@@ -9,7 +9,7 @@
     <div>
       <h1 class="font-editorial" style="font-size:1.75rem;font-weight:600;">Pembelian Bahan Baku</h1>
     </div>
-    @can('admin')
+    @can('owner')
     <a href="{{ route('pembelian.create') }}" class="btn-primary" id="btn-pembelian-baru">
       <i class="ph ph-plus-circle" style="font-size:1.05rem;" aria-hidden="true"></i>
       Catat Pembelian
@@ -53,7 +53,7 @@
     <p style="font-size:0.8375rem;color:var(--muted);max-width:360px;margin:0 auto 20px;">
       Catat pembelian bahan baku dari supplier untuk melacak pengeluaran produksi dan snapshot HPP.
     </p>
-    @can('admin')
+    @can('owner')
     <a href="{{ route('pembelian.create') }}" class="btn-primary">
       <i class="ph ph-plus-circle" aria-hidden="true"></i>
       Catat Pembelian Pertama
@@ -107,7 +107,7 @@
               <a href="{{ route('pembelian.show', $p) }}" class="btn-outline" style="font-size:0.75rem;min-height:36px;padding:4px 10px;">
                 Detail
               </a>
-              @can('admin')
+              @can('owner')
               <button type="button" class="btn-danger" style="font-size:0.75rem;min-height:36px;padding:4px 10px;"
                       id="btn-hapus-pembelian-{{ $p->id }}"
                       @click="openDelete('{{ route('pembelian.destroy', $p) }}', '{{ $p->no_beli }}')"
@@ -161,7 +161,7 @@
     </div>
   </div>
 
-  @can('admin')
+  @can('owner')
   <!-- Modal Konfirmasi Hapus Pembelian (DEF-13) -->
   <div x-show="deleteModal" x-cloak class="modal-overlay" @click.self="deleteModal = false" @keydown.escape.window="deleteModal = false" role="dialog" aria-modal="true" aria-label="Konfirmasi Hapus Pembelian">
     <div class="modal-box" @click.stop style="max-width:420px;">
